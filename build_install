@@ -1,0 +1,2 @@
+#!/bin/bash
+m68k-amigaos cmake --build build-tmp/ --target install -j $(nproc)

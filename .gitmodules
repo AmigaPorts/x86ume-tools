@@ -21,7 +21,7 @@
 	url = https://github.com/michalsc/unicam.resource.git
 [submodule "Emu68Contribs"]
 	path = Emu68Contribs
-	url = https://github.com/flype44/Emu68Contribs.git
+	url = https://github.com/MBeijer/Emu68Contribs.git
 [submodule "WiFiPi.device"]
 	path = WiFiPi.device
 	url = https://github.com/michalsc/WiFiPi.device.git
@@ -37,7 +37,40 @@
 	url = https://github.com/AmigaPorts/neptune-usb-stack.git
 [submodule "graphics.library"]
 	path = graphics.library
-	url = https://github.com/MBeijer/graphics.library.git
+	url = https://github.com/AmigaPorts/graphics.library.git
+[submodule "sata.device"]
+	path = sata.device
+	url = https://github.com/AmigaPorts/sata.device.git
+[submodule "pcie.library"]
+	path = pcie.library
+	url = https://github.com/AmigaPorts/pcie.library.git
+[submodule "interrupt.library"]
+	path = interrupt.library
+	url = https://github.com/AmigaPorts/interrupt.library.git
+[submodule "bcm5720.device"]
+	path = bcm5720.device
+	url = https://github.com/AmigaPorts/bcm5720.device
+[submodule "matrox.card"]
+	path = matrox.card
+	url = https://github.com/AmigaPorts/matrox.card
+[submodule "timer.device"]
+	path = timer.device
+	url = https://github.com/AmigaPorts/timer.device
+[submodule "battclock.resource"]
+	path = battclock.resource
+	url = https://github.com/AmigaPorts/battclock.resource
+[submodule "draco.resource"]
+	path = draco.resource
+	url = https://github.com/AmigaPorts/draco.resource
+[submodule "dracomouse.resource"]
+	path = dracomouse.resource
+	url = https://github.com/AmigaPorts/dracomouse.resource
+[submodule "cia.resource"]
+	path = cia.resource
+	url = https://github.com/AmigaPorts/cia.resource
+[submodule "AROSBootstrap"]
+	path = AROSBootstrap
+	url = https://github.com/AmigaPorts/AROSBootstrap
 [submodule "nvidia.card"]
 	path = nvidia.card
 	url = https://github.com/AmigaPorts/nvidia.card.git

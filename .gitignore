@@ -1,2 +1,5 @@
 build
 .vscode
+/build-tmp/
+/external/
+LOCAL_AGENT_README.md

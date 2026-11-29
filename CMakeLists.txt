@@ -1,6 +1,10 @@
 cmake_minimum_required(VERSION 3.14.0)
 project(Emu68-tools VERSION 1.1.0)
 
+# Preserve the language version used by the original cross-toolchain.
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+
 add_subdirectory(devicetree.resource)
 add_subdirectory(mailbox.resource)
 add_subdirectory(unicam.resource)
@@ -13,6 +17,27 @@ add_subdirectory(WiFiPi.device)
 add_subdirectory(BinaryContribs)
 add_subdirectory(Emu68Contribs)
 
+add_subdirectory(common)
+add_subdirectory(interrupt.library)
+add_subdirectory(pcie.library)
+add_subdirectory(vesa-graphics.card)
+add_subdirectory(nvidia.card)
+add_subdirectory(matrox.card)
+add_subdirectory(sata.device)
+add_subdirectory(bcm5720.device)
+add_subdirectory(draco.resource)
+add_subdirectory(dracomouse.resource)
+add_subdirectory(cia.resource)
+add_subdirectory(timer.device)
+add_subdirectory(battclock.resource)
+add_subdirectory(graphics.library)
+add_subdirectory(Emu68rom)
+
+add_subdirectory(AROSBootstrap)
+
+# Poseidon and xHCI have their own root projects and a different toolchain.
+# Build tools/rondoval separately; the emulator's PC_ROM_USB option invokes it.
+
 add_custom_target(Emu68-tools ALL
     DEPENDS
         devicetree.resource
@@ -24,6 +49,18 @@ add_custom_target(Emu68-tools ALL
         VideoCore.card
         WiFiPi.device
         EmuControl
+        graphics.library_header
+        pcie.library_header
+        interrupt.library_header
+        draco.resource_header
+        dracomouse.resource_header
+        cia.resource_header
+        timer.device_header
+        battclock.resource_header
+        bootstrap_modules_rom_header
+        vesa-graphics.card_header
+        sata.device_header
+        pc_emu68rom_header
 )
 
 configure_file(Emu68-tools.readme.in Emu68-tools.readme @ONLY)
