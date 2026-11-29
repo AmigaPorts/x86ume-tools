@@ -31,10 +31,13 @@
 	branch = origin/emu68rom
 [submodule "rondoval/xhci"]
 	path = rondoval/xhci
-	url = https://github.com/rondoval/emu68-xhci-driver
+	url = https://github.com/AmigaPorts/xhci.device.git
 [submodule "rondoval/poseidon"]
 	path = rondoval/poseidon
-	url = https://github.com/rondoval/poseidon-backport
+	url = https://github.com/AmigaPorts/neptune-usb-stack.git
 [submodule "graphics.library"]
 	path = graphics.library
 	url = https://github.com/MBeijer/graphics.library.git
+[submodule "nvidia.card"]
+	path = nvidia.card
+	url = https://github.com/AmigaPorts/nvidia.card.git
