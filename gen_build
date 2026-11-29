@@ -1,4 +1,5 @@
 #!/bin/bash
 exec m68k-amigaos cmake -S . -B build-tmp \
     -DM68K_CPU=custom -DM68K_FPU=custom -DM68K_CRT=custom \
+    -DCMAKE_C_FLAGS="-fomit-frame-pointer -finline-stringops=memcpy" \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH="$PWD/build-tmp/install"
