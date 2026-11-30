@@ -95,6 +95,9 @@ struct Section {
     const char* name;
 };
 
+static const char missingSection[] = "No matching board name in settings";
+static const char duplicateMode[] = "The profile already contains this timing and depth class";
+
 static const char* selectSection(const UBYTE* data, ULONG size, const char* name, struct Section* section)
 {
     if (size < 12 || memcmp(data, "FORM", 4) || longword(data + 4) != size - 8 || memcmp(data + 8, "P96S", 4)) {
@@ -137,19 +140,25 @@ static const char* selectSection(const UBYTE* data, ULONG size, const char* name
         }
         off += 8 + len + (len & 1);
     }
-    return section->name ? NULL : "No matching board name in settings";
+    return section->name ? NULL : missingSection;
+}
+
+static BOOL readBoard(ULONG index, struct Board* board)
+{
+    board->number = index;
+    struct TagItem tags[] = {
+        {P96BD_BoardName, (ULONG)&board->name}, {P96BD_RGBFormats, (ULONG)&board->formats},
+        {P96BD_TotalMemory, (ULONG)&board->memory}, {TAG_DONE, 0}
+    };
+    return p96GetBoardDataTagList(index, tags) > 0 && board->name;
 }
 
 static const char* findBoard(const char* name, struct Board* board)
 {
     BOOL found = FALSE;
     for (ULONG i = 0;; ++i) {
-        struct Board entry = {.number = i};
-        struct TagItem tags[] = {
-            {P96BD_BoardName, (ULONG)&entry.name}, {P96BD_RGBFormats, (ULONG)&entry.formats},
-            {P96BD_TotalMemory, (ULONG)&entry.memory}, {TAG_DONE, 0}
-        };
-        if (p96GetBoardDataTagList(i, tags) <= 0 || !entry.name) {
+        struct Board entry = {0};
+        if (!readBoard(i, &entry)) {
             break;
         }
         if (!name || !strcmp(name, entry.name)) {
@@ -202,7 +211,7 @@ static const char* addResolution(const UBYTE* data, const struct Section* sectio
                 BOOL same_class = p[8] == depth || ((p[8] == 15 || p[8] == 16) && (depth == 15 || depth == 16));
                 BOOL equivalent = sameTiming(p, mode);
                 if (same_class && equivalent) {
-                    return "The profile already contains this timing and depth class";
+                    return duplicateMode;
                 }
                 same_timing |= equivalent;
                 occupied |= same_class;
@@ -255,7 +264,8 @@ static const char* checkBoard(const struct Board* board, const struct Timing* mo
     return NULL;
 }
 
-static unsigned encodeMode(UBYTE* out, const struct Profile* profile, const struct Timing* m, unsigned depth)
+static unsigned encodeMode(UBYTE* out, const struct Profile* profile, const struct Board* board,
+    const struct Timing* m, unsigned depth)
 {
     UBYTE* p = out;
     if (profile->new_family) {
@@ -268,7 +278,12 @@ static unsigned encodeMode(UBYTE* out, const struct Profile* profile, const stru
         // P96F_PUBLIC | P96F_CHECKME asks P96 to check the family against the attached board.
         putWord(p + 20, 0x8002);
         unsigned refresh = (m->clock / m->htotal + m->vtotal / 2) / m->vtotal;
-        snprintf((char*)p + 22, 22, "%ux%u %uHz", m->width, m->height, refresh);
+        char* name = (char*)p + 22;
+        int length = snprintf(name, 22, "%s:%ux%u@%u", board->name, m->width, m->height, refresh);
+        if (length >= 22) {
+            // Keep the board identifiable within P96's 21-character family name.
+            snprintf(name, 22, "%lu:%ux%u@%u", board->number, m->width, m->height, refresh);
+        }
         p += 44;
     }
     memcpy(p, "MIHD", 4);
@@ -289,7 +304,7 @@ static unsigned encodeMode(UBYTE* out, const struct Profile* profile, const stru
     return p + 34 - out;
 }
 
-static BOOL writeProfile(const char* path, UBYTE* data, ULONG size, ULONG pos, const UBYTE* mode, unsigned bytes)
+static BOOL writeProfile(const char* path, const UBYTE* data, ULONG size)
 {
     // Rename publishes a complete file and fails if the requested name exists.
     char* temp = malloc(strlen(path) + 24);
@@ -307,9 +322,7 @@ static BOOL writeProfile(const char* path, UBYTE* data, ULONG size, ULONG pos, c
     BPTR f = Open(temp, MODE_NEWFILE);
     BOOL ok = FALSE;
     if (f) {
-        putLong(data + 4, size + bytes - 8);
-        ok = Write(f, data, pos) == (LONG)pos && Write(f, (APTR)mode, bytes) == (LONG)bytes &&
-            Write(f, data + pos, size - pos) == (LONG)(size - pos);
+        ok = Write(f, data, size) == (LONG)size;
         if (!Close(f)) {
             ok = FALSE;
         }
@@ -349,22 +362,12 @@ static void printTiming(const struct Timing* t, void* context)
     printf("%ux%u %u Hz, %lu Hz pixel clock\n", t->width, t->height, refreshRate(t), (unsigned long)t->clock);
 }
 
-enum { FROM, TO, WIDTH, HEIGHT, DEPTH, BOARD, EDID, TIMING, LIST, HZ, PRESET, OPTION_COUNT };
+enum { FROM, TO, WIDTH, HEIGHT, DEPTH, BOARD, EDID, TIMING, LIST, HZ, PRESET, ALL, OPTION_COUNT };
 
-static const char* chooseTiming(const LONG* args, const struct Board* board, struct Timing* mode, BOOL* from_edid)
+static const char* readTimings(const LONG* args, const struct Board* board, TimingVisitor visit, void* context)
 {
     const char* path = (const char*)args[EDID];
     char snapshot[128];
-    if ((path != NULL) + (args[TIMING] != 0) + (args[PRESET] != 0) > 1) {
-        return "Select one timing source";
-    }
-    if (args[TIMING] || args[PRESET]) {
-        if (args[HZ] || args[LIST]) {
-            return "LIST and HZ require monitor EDID";
-        }
-        return parseTiming(mode, (const char*)args[TIMING]) ? NULL :
-            "Use a preset or TIMING=Hz,HSyncStart,HSyncEnd,HTotal,VSyncStart,VSyncEnd,VTotal,+/-,+/-";
-    }
     if (!path) {
         if (strpbrk(board->name, ":/") || strlen(board->name) > 80) {
             return "Specify EDID=<file> for this board";
@@ -377,31 +380,156 @@ static const char* chooseTiming(const LONG* args, const struct Board* board, str
         }
         UnLock(lock);
     }
-    if (args[LIST]) {
-        printf("Progressive timings recognized in %s\n", path);
-        return visitEdid(path, printTiming, NULL);
-    }
-    struct Selection selected = {.mode = *mode, .refresh = args[HZ] ? *(LONG*)args[HZ] : 0};
-    const char* error = visitEdid(path, selectMode, &selected);
+    return visitEdid(path, visit, context);
+}
+
+struct Settings {
+    UBYTE* data;
+    ULONG size;
+    struct Section section;
+    struct Board board;
+    unsigned added, existing;
+    const char* error;
+};
+
+static const char* appendMode(struct Settings* settings, const struct Timing* timing, unsigned depth)
+{
+    struct Profile profile = {0};
+    const char* error = addResolution(settings->data, &settings->section, &settings->board, timing, depth, &profile);
     if (error) {
         return error;
     }
-    if (!selected.mode.clock) {
-        return "No matching progressive timing in this monitor EDID";
+
+    UBYTE chunk[86] = {0};
+    unsigned count = encodeMode(chunk, &profile, &settings->board, timing, depth);
+    if (settings->size > 0x7fffffffUL - count) {
+        return "Settings exceed the AmigaDOS file size limit";
     }
-    *from_edid = TRUE;
-    *mode = selected.mode;
+    UBYTE* data = realloc(settings->data, settings->size + count);
+    if (!data) {
+        return "Cannot allocate settings buffer";
+    }
+    UBYTE* insertion = data + profile.insert;
+    memmove(insertion + count, insertion, settings->size - profile.insert);
+    memcpy(insertion, chunk, count);
+    settings->size += count;
+    settings->section.end += count;
+    settings->data = data;
+    putLong(data + 4, settings->size - 8);
+    ++settings->added;
     return NULL;
 }
 
-static const char* generate(const LONG* args)
+static void addDepths(const struct Timing* timing, void* context)
 {
-    if (!args[FROM] || !args[TO] || !args[WIDTH] || !args[HEIGHT] || !args[DEPTH]) {
-        return "P96Modes FROM TO WIDTH HEIGHT DEPTH [BOARD=name] [EDID=file [HZ=n] | TIMING=modeline | PRESET]";
+    struct Settings* settings = context;
+    // P96 derives RGB555 and RGB565 from the same HiColor mode record.
+    static const unsigned depths[] = {8, 16, 15, 24, 32};
+    for (unsigned i = 0; !settings->error && i < sizeof(depths) / sizeof(depths[0]); ++i) {
+        unsigned depth = depths[i];
+        if (checkBoard(&settings->board, timing, depth) ||
+            (depth == 15 && !checkBoard(&settings->board, timing, 16))) {
+            continue;
+        }
+        const char* error = appendMode(settings, timing, depth);
+        if (error == duplicateMode) {
+            ++settings->existing;
+        } else {
+            settings->error = error;
+        }
+    }
+}
+
+static const char* generateAll(const LONG* args, struct Settings* settings)
+{
+    if (args[WIDTH] || args[HEIGHT] || args[DEPTH] || args[PRESET] || args[TIMING] || args[HZ] ||
+        (args[EDID] && !args[BOARD])) {
+        return "Use ALL with the boards' monitor EDIDs, or BOARD=name EDID=file";
+    }
+
+    unsigned matched = 0;
+    for (ULONG i = 0;; ++i) {
+        struct Board board = {0};
+        if (!readBoard(i, &board)) {
+            break;
+        }
+        if (args[BOARD] && strcmp(board.name, (const char*)args[BOARD])) {
+            continue;
+        }
+        settings->section = (struct Section){0};
+        const char* error = selectSection(settings->data, settings->size, board.name, &settings->section);
+        if (error == missingSection && !args[BOARD]) {
+            continue;
+        }
+        if (!error) {
+            error = findBoard(board.name, &settings->board);
+        }
+        if (error) {
+            return error;
+        }
+        ++matched;
+        settings->added = settings->existing = 0;
+        error = readTimings(args, &board, addDepths, settings);
+        if (error || settings->error) {
+            return error ? error : settings->error;
+        }
+        if (!settings->added && !settings->existing) {
+            return "No recognized monitor timings with board-supported formats";
+        }
+        printf("%s: %u mode records added, %u already present\n", board.name, settings->added, settings->existing);
+    }
+    return matched ? NULL : missingSection;
+}
+
+static const char* generateOne(const LONG* args, struct Settings* settings)
+{
+    if (!args[WIDTH] || !args[HEIGHT] || !args[DEPTH]) {
+        return "Specify WIDTH HEIGHT DEPTH, or ALL";
     }
     LONG w = *(LONG*)args[WIDTH], h = *(LONG*)args[HEIGHT], d = *(LONG*)args[DEPTH];
     if (w <= 0 || w > 65535 || h <= 0 || h > 65535 || !(d == 8 || d == 15 || d == 16 || d == 24 || d == 32)) {
         return "Invalid width, height or pixel depth";
+    }
+    const char* error = selectSection(settings->data, settings->size, (const char*)args[BOARD], &settings->section);
+    if (!error) {
+        error = findBoard(settings->section.name, &settings->board);
+    }
+    if (error) {
+        return error;
+    }
+
+    struct Timing mode = {.width = w, .height = h};
+    if (args[TIMING] || args[PRESET]) {
+        if (args[EDID] || args[HZ] || (args[TIMING] && args[PRESET])) {
+            return "Select one timing source";
+        }
+        if (!parseTiming(&mode, (const char*)args[TIMING])) {
+            return "Use a preset or TIMING=Hz,HSyncStart,HEnd,HTotal,VSyncStart,VEnd,VTotal,+/-,+/-";
+        }
+        puts("Monitor timing unverified.");
+    } else {
+        struct Selection selected = {.mode = mode, .refresh = args[HZ] ? *(LONG*)args[HZ] : 0};
+        error = readTimings(args, &settings->board, selectMode, &selected);
+        if (error || !selected.mode.clock) {
+            return error ? error : "No matching progressive timing in this monitor EDID";
+        }
+        mode = selected.mode;
+    }
+    error = checkBoard(&settings->board, &mode, d);
+    if (!error) {
+        error = appendMode(settings, &mode, d);
+    }
+    if (!error) {
+        printf("%s: %ldx%ld depth %ld, %lu Hz requested pixel clock\n", settings->board.name, w, h, d,
+            (unsigned long)mode.clock);
+    }
+    return error;
+}
+
+static const char* generate(const LONG* args)
+{
+    if (!args[FROM] || !args[TO]) {
+        return "P96Modes FROM TO {ALL | WIDTH HEIGHT DEPTH} [BOARD=name]";
     }
     BPTR f = Open((const char*)args[FROM], MODE_OLDFILE);
     if (!f) {
@@ -413,52 +541,32 @@ static const char* generate(const LONG* args)
         Read(f, data, fib.fib_Size) == fib.fib_Size;
     Close(f);
 
-    struct Section section = {0};
-    struct Board board = {0};
-    struct Profile profile = {0};
-    struct Timing mode = {.width = w, .height = h};
-    BOOL from_edid = FALSE;
-    const char* error = loaded ? selectSection(data, fib.fib_Size, (const char*)args[BOARD], &section) :
-        "Cannot read source settings";
-    if (!error) {
-        error = findBoard(section.name, &board);
+    struct Settings settings = {.data = data, .size = loaded ? (ULONG)fib.fib_Size : 0};
+    const char* error = !loaded ? "Cannot read source settings" :
+        args[ALL] ? generateAll(args, &settings) : generateOne(args, &settings);
+    if (!error && !writeProfile((const char*)args[TO], settings.data, settings.size)) {
+        error = "Cannot create output; specify a new file in a writable directory";
     }
     if (!error) {
-        error = chooseTiming(args, &board, &mode, &from_edid);
+        puts("Use Picasso96Mode Test to confirm scanout.");
     }
-    if (!error) {
-        error = checkBoard(&board, &mode, d);
-    }
-    if (!error) {
-        error = addResolution(data, &section, &board, &mode, d, &profile);
-    }
-    if (!error) {
-        UBYTE chunk[86] = {0};
-        unsigned count = encodeMode(chunk, &profile, &mode, d);
-        if (writeProfile((const char*)args[TO], data, fib.fib_Size, profile.insert, chunk, count)) {
-            printf("%s: %ldx%ld depth %ld, family %08lx, %lu Hz requested pixel clock\n",
-                board.name, w, h, d, profile.family, (unsigned long)mode.clock);
-            puts(from_edid ? "Monitor timing from EDID. Use Picasso96Mode Test to confirm scanout." :
-                "Monitor timing unverified. Use Picasso96Mode Test to confirm scanout.");
-        } else {
-            error = "Cannot create output; specify a new file in a writable directory";
-        }
-    }
-    free(data);
+    free(settings.data);
     return error;
 }
 
 int main(void)
 {
     LONG args[OPTION_COUNT] = {0};
-    struct RDArgs* rd = ReadArgs("FROM,TO,WIDTH/N,HEIGHT/N,DEPTH/N,BOARD/K,EDID/K,TIMING/K,LIST/S,HZ/K/N,PRESET/S",
+    struct RDArgs* rd = ReadArgs("FROM,TO,WIDTH/N,HEIGHT/N,DEPTH/N,BOARD/K,EDID/K,TIMING/K,LIST/S,HZ/K/N,PRESET/S,ALL/S",
         args, NULL);
     if (!rd) {
         PrintFault(IoErr(), "P96Modes");
         return RETURN_FAIL;
     }
     const char* error = NULL;
-    if (args[LIST] && args[EDID]) {
+    if (args[LIST] && (args[ALL] || args[PRESET] || args[TIMING] || args[HZ])) {
+        error = "LIST requires monitor EDID";
+    } else if (args[LIST] && args[EDID]) {
         error = visitEdid((const char*)args[EDID], printTiming, NULL);
     } else if (!(P96Base = OpenLibrary("Picasso96API.library", 2))) {
         error = "Cannot open Picasso96API.library V2";
@@ -466,7 +574,7 @@ int main(void)
         struct Board board = {0};
         error = findBoard((const char*)args[BOARD], &board);
         if (!error) {
-            error = chooseTiming(args, &board, NULL, NULL);
+            error = readTimings(args, &board, printTiming, NULL);
         }
     } else {
         error = generate(args);
