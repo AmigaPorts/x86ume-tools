@@ -23,6 +23,7 @@ add_subdirectory(pcie.library)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
 add_subdirectory(matrox.card)
+add_subdirectory(P96Modes)
 add_subdirectory(sata.device)
 add_subdirectory(bcm5720.device)
 add_subdirectory(draco.resource)
@@ -46,6 +47,7 @@ add_custom_target(Emu68-tools ALL
         unicam.resource
         i2c.library
         SetClockI2C
+        P96Modes
         VideoCore.card
         WiFiPi.device
         EmuControl
