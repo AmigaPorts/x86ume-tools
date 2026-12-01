@@ -81,3 +81,6 @@
 	path = ogles3.library
 	url = https://github.com/AmigaPorts/ogles3.library.git
 	branch = gles3
+[submodule "P96Modes"]
+	path = P96Modes
+	url = https://github.com/AmigaPorts/P96Modes.git
