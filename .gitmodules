@@ -74,3 +74,10 @@
 [submodule "nvidia.card"]
 	path = nvidia.card
 	url = https://github.com/AmigaPorts/nvidia.card.git
+[submodule "ogles2.library"]
+	path = ogles2.library
+	url = https://github.com/AmigaPorts/ogles2.library.git
+[submodule "ogles3.library"]
+	path = ogles3.library
+	url = https://github.com/AmigaPorts/ogles3.library.git
+	branch = gles3
