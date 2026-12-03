@@ -84,3 +84,6 @@
 [submodule "P96Modes"]
 	path = P96Modes
 	url = https://github.com/AmigaPorts/P96Modes.git
+[submodule "virtionet.device"]
+	path = virtionet.device
+	url = https://github.com/AmigaPorts/virtionet.device.git
