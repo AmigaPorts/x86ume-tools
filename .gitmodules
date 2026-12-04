@@ -6,13 +6,14 @@
 	url = https://github.com/michalsc/SetClockI2C.git
 [submodule "i2c.library"]
 	path = i2c.library
-	url = https://github.com/michalsc/i2c.library.git
+	url = https://github.com/AmigaPorts/i2c.library.git
 [submodule "EmuControl"]
 	path = EmuControl
 	url = https://github.com/michalsc/EmuControl.git
 [submodule "devicetree.resource"]
 	path = devicetree.resource
 	url = https://github.com/mbeijer/devicetree.resource.git
+	branch = integration/emu68-tools-pc
 [submodule "mailbox.resource"]
 	path = mailbox.resource
 	url = https://github.com/michalsc/mailbox.resource.git
@@ -28,7 +29,7 @@
 [submodule "gic400.library"]
 	path = gic400.library
 	url = https://github.com/michalsc/gic400.library.git
-	branch = origin/emu68rom
+	branch = emu68rom
 [submodule "rondoval/xhci"]
 	path = rondoval/xhci
 	url = https://github.com/AmigaPorts/xhci.device.git
@@ -93,3 +94,12 @@
 [submodule "intelgigabit.device"]
 	path = intelgigabit.device
 	url = https://github.com/AmigaPorts/intelgigabit.device.git
+[submodule "realteknet.device"]
+	path = realteknet.device
+	url = https://github.com/AmigaPorts/realteknet.device.git
+[submodule "powerpc.library"]
+	path = powerpc.library
+	url = https://github.com/michalsc/powerpc.library.git
+[submodule "cma.resource"]
+	path = cma.resource
+	url = https://github.com/michalsc/cma.resource.git
