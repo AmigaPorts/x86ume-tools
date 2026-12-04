@@ -90,3 +90,6 @@
 [submodule "hdaudio.audio"]
 	path = hdaudio.audio
 	url = https://github.com/AmigaPorts/hdaudio.audio.git
+[submodule "intelgigabit.device"]
+	path = intelgigabit.device
+	url = https://github.com/AmigaPorts/intelgigabit.device.git
