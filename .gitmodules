@@ -23,6 +23,7 @@
 [submodule "Emu68Contribs"]
 	path = Emu68Contribs
 	url = https://github.com/MBeijer/Emu68Contribs.git
+	branch = integration/emu68-tools-pc
 [submodule "WiFiPi.device"]
 	path = WiFiPi.device
 	url = https://github.com/michalsc/WiFiPi.device.git
