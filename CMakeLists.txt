@@ -20,6 +20,7 @@ add_subdirectory(Emu68Contribs)
 add_subdirectory(common)
 add_subdirectory(interrupt.library)
 add_subdirectory(pcie.library)
+add_subdirectory(rtg3d.library)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
 add_subdirectory(hdaudio.audio)
@@ -59,6 +60,7 @@ add_custom_target(Emu68-tools ALL
         EmuControl
         graphics.library_header
         pcie.library_header
+        rtg3d.library
         interrupt.library_header
         draco.resource_header
         dracomouse.resource_header

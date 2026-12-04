@@ -107,3 +107,6 @@
 [submodule "minigl.library"]
 	path = minigl.library
 	url = https://github.com/AmigaPorts/minigl.library.git
+[submodule "rtg3d.library"]
+	path = rtg3d.library
+	url = https://github.com/AmigaPorts/rtg3d.library.git
