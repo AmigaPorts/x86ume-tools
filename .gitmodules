@@ -104,3 +104,6 @@
 [submodule "cma.resource"]
 	path = cma.resource
 	url = https://github.com/michalsc/cma.resource.git
+[submodule "minigl.library"]
+	path = minigl.library
+	url = https://github.com/AmigaPorts/minigl.library.git
