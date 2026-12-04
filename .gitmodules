@@ -87,3 +87,6 @@
 [submodule "virtionet.device"]
 	path = virtionet.device
 	url = https://github.com/AmigaPorts/virtionet.device.git
+[submodule "hdaudio.audio"]
+	path = hdaudio.audio
+	url = https://github.com/AmigaPorts/hdaudio.audio.git

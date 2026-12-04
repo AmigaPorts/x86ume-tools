@@ -22,6 +22,7 @@ add_subdirectory(interrupt.library)
 add_subdirectory(pcie.library)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
+add_subdirectory(hdaudio.audio)
 add_subdirectory(ogles2.library)
 add_subdirectory(ogles3.library)
 add_subdirectory(matrox.card)
@@ -51,6 +52,7 @@ add_custom_target(Emu68-tools ALL
         i2c.library
         SetClockI2C
         P96Modes
+        hdaudio.audio
         VideoCore.card
         WiFiPi.device
         EmuControl
