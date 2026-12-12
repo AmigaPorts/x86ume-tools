@@ -110,3 +110,7 @@
 [submodule "rtg3d.library"]
 	path = rtg3d.library
 	url = https://github.com/AmigaPorts/rtg3d.library.git
+[submodule "intelgfx.card"]
+	path = intelgfx.card
+	url = https://github.com/AmigaPorts/intelgfx.card.git
+	branch = checkpoint/intel-renderer-work
