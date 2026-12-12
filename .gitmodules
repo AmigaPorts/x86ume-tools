@@ -122,3 +122,6 @@
 [submodule "intelhd.audio"]
 	path = intelhd.audio
 	url = https://github.com/AmigaPorts/intelhd.audio.git
+[submodule "virtiogfx.card"]
+	path = virtiogfx.card
+	url = https://github.com/AmigaPorts/virtiogfx.card.git

@@ -29,6 +29,7 @@ add_subdirectory(ogles2.library)
 add_subdirectory(ogles3.library)
 add_subdirectory(matrox.card)
 add_subdirectory(intelgfx.card)
+add_subdirectory(virtiogfx.card)
 add_subdirectory(P96Modes)
 add_subdirectory(sata.device)
 add_subdirectory(bcm5720.device)
@@ -61,6 +62,7 @@ add_custom_target(Emu68-tools ALL
         hdaudio.audio
         intelhd.audio
         VideoCore.card
+        virtiogfx.card
         WiFiPi.device
         EmuControl
         graphics.library_header
