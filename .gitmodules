@@ -116,3 +116,6 @@
 	path = intelgfx.card
 	url = https://github.com/AmigaPorts/intelgfx.card.git
 	branch = checkpoint/intel-renderer-work
+[submodule "Emu68BootOS4"]
+	path = Emu68BootOS4
+	url = https://github.com/AmigaPorts/Emu68BootOS4.git

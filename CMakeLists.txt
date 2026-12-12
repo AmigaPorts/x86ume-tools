@@ -42,6 +42,7 @@ add_subdirectory(graphics.library)
 add_subdirectory(Emu68rom)
 
 add_subdirectory(AROSBootstrap)
+add_subdirectory(Emu68BootOS4)
 
 # Poseidon and xHCI have their own root projects and a different toolchain.
 # Build tools/rondoval separately; the emulator's PC_ROM_USB option invokes it.
@@ -55,6 +56,7 @@ add_custom_target(Emu68-tools ALL
         i2c.library
         SetClockI2C
         P96Modes
+        Emu68BootOS4
         hdaudio.audio
         VideoCore.card
         WiFiPi.device
