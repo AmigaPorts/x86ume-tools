@@ -119,3 +119,6 @@
 [submodule "Emu68BootOS4"]
 	path = Emu68BootOS4
 	url = https://github.com/AmigaPorts/Emu68BootOS4.git
+[submodule "intelhd.audio"]
+	path = intelhd.audio
+	url = https://github.com/AmigaPorts/intelhd.audio.git

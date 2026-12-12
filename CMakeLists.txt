@@ -24,6 +24,7 @@ add_subdirectory(rtg3d.library)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
 add_subdirectory(hdaudio.audio)
+add_subdirectory(intelhd.audio)
 add_subdirectory(ogles2.library)
 add_subdirectory(ogles3.library)
 add_subdirectory(matrox.card)
@@ -58,6 +59,7 @@ add_custom_target(Emu68-tools ALL
         P96Modes
         Emu68BootOS4
         hdaudio.audio
+        intelhd.audio
         VideoCore.card
         WiFiPi.device
         EmuControl
