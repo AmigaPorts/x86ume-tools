@@ -6,11 +6,34 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_subdirectory(devicetree.resource)
+
+if(AMIGAOS4)
+    add_subdirectory(interrupt.library)
+    add_subdirectory(pcie.library)
+    add_subdirectory(timer.device)
+    add_subdirectory(sata.device)
+    add_subdirectory(virtionet.device)
+    set(VIRTIOGPU_OS4_CARD ON)
+    add_subdirectory(virtiogfx.card)
+
+    add_custom_target(Emu68-tools ALL
+        DEPENDS
+            devicetree.resource.kmod
+            interrupt.library.kmod
+            pcie.library.kmod
+            hpet.timer.kmod
+            sata.device.kmod
+            virtionet.device
+            virtiogfx.card
+    )
+    return()
+endif()
+
+add_subdirectory(cma.resource)
 add_subdirectory(mailbox.resource)
+add_subdirectory(powerpc.library)
 add_subdirectory(unicam.resource)
 add_subdirectory(gic400.library)
-add_subdirectory(i2c.library)
-add_subdirectory(SetClockI2C)
 add_subdirectory(EmuControl)
 add_subdirectory(VideoCore.card)
 add_subdirectory(WiFiPi.device)
@@ -21,6 +44,8 @@ add_subdirectory(common)
 add_subdirectory(interrupt.library)
 add_subdirectory(pcie.library)
 add_subdirectory(rtg3d.library)
+add_subdirectory(i2c.library)
+add_subdirectory(SetClockI2C)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
 add_subdirectory(hdaudio.audio)
@@ -53,6 +78,8 @@ add_subdirectory(Emu68BootOS4)
 add_custom_target(Emu68-tools ALL
     DEPENDS
         devicetree.resource
+        cma.resource_header
+        powerpc.library_header
         gic400.library
         mailbox.resource
         unicam.resource

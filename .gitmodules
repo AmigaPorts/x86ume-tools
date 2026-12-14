@@ -12,7 +12,7 @@
 	url = https://github.com/michalsc/EmuControl.git
 [submodule "devicetree.resource"]
 	path = devicetree.resource
-	url = https://github.com/mbeijer/devicetree.resource.git
+	url = https://github.com/AmigaPorts/devicetree.resource.git
 	branch = integration/emu68-tools-pc
 [submodule "mailbox.resource"]
 	path = mailbox.resource
@@ -102,7 +102,7 @@
 	url = https://github.com/AmigaPorts/realteknet.device.git
 [submodule "powerpc.library"]
 	path = powerpc.library
-	url = https://github.com/michalsc/powerpc.library.git
+	url = https://github.com/AmigaPorts/powerpc.library.git
 [submodule "cma.resource"]
 	path = cma.resource
 	url = https://github.com/michalsc/cma.resource.git
