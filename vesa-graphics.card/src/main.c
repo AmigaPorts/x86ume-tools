@@ -81,6 +81,10 @@ static BOOL findCard(struct BoardInfo* board asm("a0"), struct FramebufferBase* 
     APTR tree = OpenResource("devicetree.resource");
     if (!tree) { return FALSE; }
     struct Library* pci = OpenLibrary("pcie.library", 2);
+    if (!pci) {
+        pci = OpenLibrary("bcmpcie.library", 2);
+    }
+
     if (!pci) { return FALSE; }
     struct FramebufferCard* instance = AllocMem(sizeof(*instance), MEMF_PUBLIC | MEMF_CLEAR);
     if (!instance) { CloseLibrary(pci); return FALSE; }
