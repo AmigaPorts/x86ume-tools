@@ -8,8 +8,9 @@
 #define __NOLIBBASE__
 #include <proto/exec.h>
 #include <proto/expansion.h>
+#include "modules.h"
 
-static BOOL initializeResources(struct ConfigDev* board, BYTE priority, struct ExecBase* SysBase)
+static BOOL initializeResources(struct ConfigDev* board, const UBYTE* end, BYTE priority, struct ExecBase* SysBase)
 {
     struct Library* ExpansionBase = OpenLibrary("expansion.library", 0);
 
@@ -20,7 +21,6 @@ static BOOL initializeResources(struct ConfigDev* board, BYTE priority, struct E
     struct CurrentBinding previous;
     struct CurrentBinding binding = {0};
     const UBYTE* start = board->cd_BoardAddr;
-    const UBYTE* end = start + 0x800000;
     BOOL success = TRUE;
     UBYTE configme = board->cd_Flags & CDF_CONFIGME;
 
@@ -31,7 +31,7 @@ static BOOL initializeResources(struct ConfigDev* board, BYTE priority, struct E
 
     // Board resources precede the OS Residents that consume them. Their
     // initializers retain the same binding contract as the later ROM scan.
-    for (const UBYTE* cursor = start + 0x1000;
+    for (const UBYTE* cursor = start + MODULE_OFFSET + sizeof(ULONG);
          cursor + sizeof(struct Resident) <= end; cursor += 2) {
         const struct Resident* resident = (APTR)cursor;
 
@@ -140,8 +140,12 @@ BOOL publishResidents(struct ConfigDev* board asm("a3"), struct ExecBase* SysBas
     }
 
     const UBYTE* start = board->cd_BoardAddr;
-    const UBYTE* end = start + board->cd_BoardSize;
-    const UBYTE* cursor = start + 0x1000;
+    const UBYTE* end = moduleEnd(board);
+    if (!end) {
+        return FALSE;
+    }
+
+    const UBYTE* cursor = start + MODULE_OFFSET + sizeof(ULONG);
     const struct Resident* resident;
     const struct Resident* marker = FindResident((STRPTR)residentName);
 
@@ -168,7 +172,7 @@ BOOL publishResidents(struct ConfigDev* board asm("a3"), struct ExecBase* SysBas
         }
 
         SysBase->KickCheckSum = (APTR)SumKickData();
-        return count == saved->count && initializeResources(board, diagnostic->rt_Pri, SysBase);
+        return count == saved->count && initializeResources(board, end, diagnostic->rt_Pri, SysBase);
     }
 
     ULONG count = 0;
@@ -180,7 +184,7 @@ BOOL publishResidents(struct ConfigDev* board asm("a3"), struct ExecBase* SysBas
     }
 
     if (!count) {
-        return initializeResources(board, diagnostic->rt_Pri, SysBase);
+        return initializeResources(board, end, diagnostic->rt_Pri, SysBase);
     }
 
     ULONG size = sizeof(struct BoardResidents) + count * sizeof(struct Resident) +
@@ -216,7 +220,7 @@ BOOL publishResidents(struct ConfigDev* board asm("a3"), struct ExecBase* SysBas
     text += sizeof(residentId);
     tags[0] = (ULONG)&saved->marker;
 
-    cursor = start + 0x1000;
+    cursor = start + MODULE_OFFSET + sizeof(ULONG);
     count = 0;
 
     while ((resident = nextResident(&cursor, start, end, diagnostic->rt_Pri))) {

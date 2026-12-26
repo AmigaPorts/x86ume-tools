@@ -7,6 +7,7 @@
 
 #include <proto/exec.h>
 #include <proto/expansion.h>
+#include "modules.h"
 
 extern const char deviceName[];
 extern const char deviceIdString[];
@@ -64,10 +65,17 @@ APTR Init(struct ExecBase *SysBase asm("a6"))
     ConfigDev = binding.cb_ConfigDev;
     ROMBase = binding.cb_ConfigDev->cd_BoardAddr;
 
+    const UBYTE* end = moduleEnd(binding.cb_ConfigDev);
+    if (!end) {
+        CloseLibrary((struct Library*)ExpansionBase);
+        return NULL;
+    }
+
     /* Scan all Resident structures in this ROM */
     bug("[Emu68] Searching for modules in ROM at %08lx\n", (LONG)ROMBase);
 
-    for (UBYTE *addr = ROMBase + 0x1000; addr < (UBYTE*)(ROMBase + 0x800000); addr+=2)
+    for (UBYTE* addr = (UBYTE*)ROMBase + MODULE_OFFSET + sizeof(ULONG);
+         addr + sizeof(struct Resident) <= end; addr += 2)
     {
         // If matchword (ILLEGAL opcode) is at given address, assume a match
         if (*(UWORD*)addr == RTC_MATCHWORD)
@@ -82,7 +90,7 @@ APTR Init(struct ExecBase *SysBase asm("a6"))
             // The board diagnostic has already initialized early resources
             // with the board binding. Do not register them or their RAM twice.
             if (r->rt_Type == NT_RESOURCE && OpenResource(r->rt_Name)) {
-                if ((r->rt_EndSkip > (APTR)r) && (r->rt_EndSkip < (APTR)(ROMBase + 0x800000))) {
+                if (r->rt_EndSkip > (APTR)r && (const UBYTE*)r->rt_EndSkip <= end) {
                     addr = (UBYTE *)(r->rt_EndSkip - 2);
                 }
                 continue;
@@ -107,8 +115,9 @@ APTR Init(struct ExecBase *SysBase asm("a6"))
 
             // if rt_EndSkip is larger than current pointer and it points within the rom, use it
             // to move forward to next module
-            if ((r->rt_EndSkip > (APTR)r) && (r->rt_EndSkip < (APTR)(ROMBase + 0x800000)))
+            if (r->rt_EndSkip > (APTR)r && (const UBYTE*)r->rt_EndSkip <= end) {
                 addr = (UBYTE *)(r->rt_EndSkip - 2);
+            }
         }
     }
 
