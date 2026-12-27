@@ -34,7 +34,7 @@
 [submodule "rondoval/xhci"]
 	path = rondoval/xhci
 	url = https://github.com/AmigaPorts/xhci.device.git
-	branch = integration/emu68-tools-pc
+	branch = release/pc-26
 [submodule "rondoval/poseidon"]
 	path = rondoval/poseidon
 	url = https://github.com/AmigaPorts/neptune-usb-stack.git
