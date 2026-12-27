@@ -6,9 +6,10 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 
 add_subdirectory(devicetree.resource)
+set(PC_INTERRUPT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/interrupt.library")
 
 if(AMIGAOS4)
-    add_subdirectory(interrupt.library)
+    add_subdirectory(apic.intc)
     add_subdirectory(pcie.library)
     add_subdirectory(timer.device)
     add_subdirectory(sata.device)
@@ -20,6 +21,7 @@ if(AMIGAOS4)
         DEPENDS
             devicetree.resource.kmod
             interrupt.library.kmod
+            apic.intc.kmod
             pcie.library.kmod
             hpet.timer.kmod
             sata.device.kmod
@@ -41,7 +43,7 @@ add_subdirectory(BinaryContribs)
 add_subdirectory(Emu68Contribs)
 
 add_subdirectory(common)
-add_subdirectory(interrupt.library)
+add_subdirectory(apic.intc)
 add_subdirectory(pcie.library)
 add_subdirectory(rtg3d.library)
 add_subdirectory(i2c.library)
@@ -98,6 +100,7 @@ add_custom_target(Emu68-tools ALL
         pcie.library_header
         rtg3d.library
         interrupt.library_header
+        apic.intc_header
         draco.resource_header
         dracomouse.resource_header
         cia.resource_header

@@ -51,6 +51,7 @@
 [submodule "interrupt.library"]
 	path = interrupt.library
 	url = https://github.com/AmigaPorts/interrupt.library.git
+	branch = pc
 [submodule "bcm5720.device"]
 	path = bcm5720.device
 	url = https://github.com/AmigaPorts/bcm5720.device
@@ -128,3 +129,6 @@
 [submodule "virtiogfx.card"]
 	path = virtiogfx.card
 	url = https://github.com/AmigaPorts/virtiogfx.card.git
+[submodule "apic.intc"]
+	path = apic.intc
+	url = https://github.com/AmigaPorts/apic.intc.git
