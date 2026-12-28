@@ -25,7 +25,7 @@ cmake --build build-irq --target m68k-interrupt-tests
 ```
 
 Use a disposable AmigaOS 3 disk in QEMU with the current PC extension ROM.
-Copy `build-irq/APICCheck` and `build-irq/PCIIRQCheck` to `SYS:`. Add
+Copy `APICCheck`, `CIACheck` and `PCIIRQCheck` from `build-irq/` to `SYS:`. Add
 `-device edu,addr=1a.0` to the Q35 command line, leaving slot 1a free for
 [QEMU’s EDU test device](https://www.qemu.org/docs/master/specs/edu.html).
 Run these commands from the AmigaDOS Shell.
@@ -33,11 +33,21 @@ Run these commands from the AmigaDOS Shell.
 ```text
 SYS:APICCheck
 Type SYS:APICResult
+SYS:CIACheck
 SYS:PCIIRQCheck
 ```
 
 `APICCheck` writes `PASS` to `SYS:APICResult` after testing software delivery
-and server chaining. Run `PCIIRQCheck` **only in the QEMU test guest**.
+and server chaining.
+
+`CIACheck` uses an idle vector on each of `ciaa.resource` and `ciab.resource`.
+It checks vector ownership, masking, cancellation, nested Exec Disable/Enable,
+callback registers and level-6 delivery. Each callback raises a second request.
+The test then passes a request from CIA-A to CIA-B and back. Expect
+`PASS CIA-A and CIA-B`. The PC resources use local software interrupts
+16–31 through `apic.intc`. They do not consume PCI message vectors.
+
+Run `PCIIRQCheck` **only in the QEMU test guest**.
 It programs EDU and briefly stops and restarts the system timer.
 
 On the tested Q35 configuration, slot 1a prints `INTx IRQ 48, existing servers 1`.
@@ -49,8 +59,8 @@ repeated acknowledgement, INTx while the timer is stopped, and vector cleanup.
 ### USB interrupts across a warm reboot
 
 The automated test creates a fresh 64 MiB disk for each xHCI interrupt
-mode. It runs `PCIIRQCheck` on both sides of Exec ColdReboot and checks
-the installed xHCI and SATA drivers through `pcie.library`. In INTx mode,
+mode. It runs `CIACheck` and `PCIIRQCheck` before and after Exec ColdReboot
+and checks the installed xHCI and SATA drivers through `pcie.library`. In INTx mode,
 the USB controller, HPET and EDU share IRQ 48. After reboot, four USB
 mouse reports must each complete and prompt another transfer.
 

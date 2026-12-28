@@ -22,9 +22,12 @@ MODES = {
 
 def make_disk(work, binaries):
     # All state including the one-shot reboot marker stays on a new FFS partition.
-    (work / "Startup-Sequence").write_text("""If Exists SYS:Q35-IRQ-Reboot-Once
+    (work / "Startup-Sequence").write_text("""FailAt 100
+If Exists SYS:Q35-IRQ-Reboot-Once
+  SYS:CIACheck >SYS:CIABefore
   SYS:PCIIRQCheck >SYS:Before
 Else
+  SYS:CIACheck >SYS:CIAAfter
   SYS:PCIIRQCheck >SYS:After
 EndIf
 SYS:Q35IRQReboot
@@ -35,6 +38,7 @@ SYS:Q35IRQReboot
     subprocess.run(["xdftool", "test.raw", "open", "part=DH0", "+", "format", "IRQCheck", "ffs",
                     "+", "makedir", "S", "+", "write", "Startup-Sequence", "S/Startup-Sequence",
                     "+", "write", "Q35-IRQ-Reboot-Once", "Q35-IRQ-Reboot-Once",
+                    "+", "write", binaries / "CIACheck", "CIACheck",
                     "+", "write", binaries / "PCIIRQCheck", "PCIIRQCheck",
                     "+", "write", binaries / "Q35IRQReboot", "Q35IRQReboot"], cwd=work, check=True)
 
@@ -129,6 +133,7 @@ def check(work, mode):
 
     for phase in ("Before", "After"):
         for name, expected in (
+            ("CIA" + phase, "PASS CIA-A and CIA-B"),
             (phase, f"INTx IRQ 48, existing servers {peers}\nPASS INTx and MSI"),
             ("Drivers" + phase, f"xHCI type {vector} IRQ 48, AHCI MSI, EDU released"),
         ):
@@ -166,7 +171,7 @@ def main():
                     if log.exists():
                         print(log.read_bytes()[-800:].decode(errors="replace"), flush=True)
                 raise
-            print(f"PASS {mode} on {args.accel}, two AmigaDOS sessions and four USB reports", flush=True)
+            print(f"PASS {mode} on {args.accel}, CIA and PCI on both boots, four USB reports", flush=True)
 
 
 if __name__ == "__main__":
