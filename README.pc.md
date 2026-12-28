@@ -83,6 +83,17 @@ The default runs INTx, MSI and MSI-X under TCG with PPC enabled. Use
 Keep `Q35IRQReboot` on the disposable test disk. The script creates the
 one-shot file that arms it and deletes the temporary disk on exit.
 
+On Linux with Python 3.10 or later and QEMU's `ivshmem-doorbell` device,
+add `--doorbell` to test two MSI-X vectors alongside any xHCI mode.
+The runner connects the device to itself using private file descriptors.
+Under TCG it sets `-cpu max,phys-bits=38` to keep the device's 64-bit BAR
+within the PC address range.
+
+On each boot, `MSIXCheck` masks one vector and signals both. Only the
+other vector should fire. The masked vector must show up in the pending
+bit array and fire once when unmasked. The test swaps the vectors, then
+removes one server and checks that the other still receives interrupts.
+
 ## AmigaOS 4 driver tests
 
 Use the AmigaOS 4 PowerPC toolchain with Newlib and the

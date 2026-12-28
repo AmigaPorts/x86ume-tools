@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: MPL-2.0
 """Exercise the installed 68k PC interrupt drivers across an AmigaOS warm reboot."""
 import argparse
+from contextlib import ExitStack
 import gzip
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -20,13 +23,19 @@ MODES = {
 }
 
 
-def make_disk(work, binaries):
+def make_disk(work, binaries, doorbell):
     # All state including the one-shot reboot marker stays on a new FFS partition.
     (work / "Startup-Sequence").write_text("""FailAt 100
 If Exists SYS:Q35-IRQ-Reboot-Once
+  If Exists SYS:MSIXCheck
+    SYS:MSIXCheck >SYS:PairBefore
+  EndIf
   SYS:CIACheck >SYS:CIABefore
   SYS:PCIIRQCheck >SYS:Before
 Else
+  If Exists SYS:MSIXCheck
+    SYS:MSIXCheck >SYS:PairAfter
+  EndIf
   SYS:CIACheck >SYS:CIAAfter
   SYS:PCIIRQCheck >SYS:After
 EndIf
@@ -35,12 +44,13 @@ SYS:Q35IRQReboot
     (work / "Q35-IRQ-Reboot-Once").write_text("once\n")
     subprocess.run(["rdbtool", "test.raw", "create", "size=64Mi", "+", "init", "rdb_cyls=32",
                     "+", "add", "name=DH0", "bootable=true", "dostype=DOS1"], cwd=work, check=True)
+    extra = ["+", "write", binaries / "MSIXCheck", "MSIXCheck"] if doorbell else []
     subprocess.run(["xdftool", "test.raw", "open", "part=DH0", "+", "format", "IRQCheck", "ffs",
                     "+", "makedir", "S", "+", "write", "Startup-Sequence", "S/Startup-Sequence",
                     "+", "write", "Q35-IRQ-Reboot-Once", "Q35-IRQ-Reboot-Once",
                     "+", "write", binaries / "CIACheck", "CIACheck",
                     "+", "write", binaries / "PCIIRQCheck", "PCIIRQCheck",
-                    "+", "write", binaries / "Q35IRQReboot", "Q35IRQReboot"], cwd=work, check=True)
+                    "+", "write", binaries / "Q35IRQReboot", "Q35IRQReboot", *extra], cwd=work, check=True)
 
 
 def qmp(stream, command, **args):
@@ -91,8 +101,37 @@ def exercise_usb(work, stream):
     time.sleep(6)
 
 
-def boot(work, mode, accel):
+def setup_doorbell(stack, args):
+    # QEMU ivshmem protocol v0, one peer (ID zero) ringing its own
+    # doorbells. Pass the descriptors before QEMU starts. No listener.
+    # https://www.qemu.org/docs/master/specs/ivshmem-spec.html
+    server, device = socket.socketpair()
+    stack.enter_context(server)
+    stack.enter_context(device)
+    server.sendall(struct.pack("<qq", 0, 0))
+
+    with tempfile.TemporaryFile() as memory:
+        memory.truncate(1024 * 1024)
+        socket.send_fds(server, [struct.pack("<q", -1)], [memory.fileno()])
+
+    for _ in range(2):
+        event = os.eventfd(0, os.EFD_NONBLOCK)
+        try:
+            socket.send_fds(server, [struct.pack("<q", 0)], [event])
+        finally:
+            os.close(event)
+
+    args.extend(["-chardev", f"socket,id=loop,fd={device.fileno()}",
+                 "-device", "ivshmem-doorbell,chardev=loop,vectors=2,addr=06.0"])
+    return (device.fileno(),)
+
+
+def boot(work, mode, accel, doorbell):
     cpu = "max" if accel == "tcg" else "host,host-phys-bits=off,phys-bits=38"
+    if doorbell and accel == "tcg":
+        # Keep the 64-bit shared memory BAR within the PC physical window.
+        cpu = "max,phys-bits=38"
+
     flags = "enable_cache kickstart=kick.rom"
     if accel == "tcg":
         flags += " ppc_enable"
@@ -107,8 +146,10 @@ def boot(work, mode, accel):
         "-trace", "enable=usb_xhci_*",
     ]
     host, guest = socket.socketpair()
-    with host, guest, (work / "trace").open("wb") as log, subprocess.Popen(
-            args, cwd=work, stdin=guest, stdout=guest, stderr=log) as vm:
+    with host, guest, (work / "trace").open("wb") as log, ExitStack() as stack:
+        fds = setup_doorbell(stack, args) if doorbell else ()
+        vm = stack.enter_context(subprocess.Popen(args, cwd=work, stdin=guest, stdout=guest,
+                                                  stderr=log, pass_fds=fds))
         guest.close()
         try:
             host.settimeout(10)
@@ -125,18 +166,22 @@ def boot(work, mode, accel):
                 vm.kill()
 
 
-def check(work, mode):
+def check(work, mode, doorbell):
     _, vector, peers = MODES[mode]
     serial = (work / "serial").read_bytes()
     if serial.count(b"Build ID:") != 1 or serial.count(b"[Emu68] Search done.") != 2:
         raise RuntimeError("Expected two AmigaOS sessions in one PC boot")
 
     for phase in ("Before", "After"):
-        for name, expected in (
+        reports = [
             ("CIA" + phase, "PASS CIA-A and CIA-B"),
             (phase, f"INTx IRQ 48, existing servers {peers}\nPASS INTx and MSI"),
             ("Drivers" + phase, f"xHCI type {vector} IRQ 48, AHCI MSI, EDU released"),
-        ):
+        ]
+        if doorbell:
+            reports.append(("Pair" + phase, "PASS MSI-X pair"))
+
+        for name, expected in reports:
             subprocess.run(["xdftool", "test.raw", "open", "part=DH0", "+", "read", name, name],
                            cwd=work, check=True)
             actual = (work / name).read_text().strip()
@@ -150,7 +195,11 @@ def main():
         parser.add_argument("--" + name, type=Path, required=True)
     parser.add_argument("--mode", choices=MODES)
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
+    parser.add_argument("--doorbell", action="store_true", help="also check a pair of MSI-X vectors on Linux")
     args = parser.parse_args()
+
+    if args.doorbell and not hasattr(os, "eventfd"):
+        parser.error("--doorbell requires Linux with Python 3.10 or later")
 
     for mode in ([args.mode] if args.mode else MODES):
         print(f"Testing xHCI {mode} on {args.accel}", flush=True)
@@ -161,17 +210,18 @@ def main():
             shutil.copyfile(args.bootstrap, work / "AROSBootstrap")
             shutil.copyfile(args.kickstart, work / "kick.rom")
             shutil.copyfile(args.dtb, work / "q35.dtb")
-            make_disk(work, args.binaries.resolve())
+            make_disk(work, args.binaries.resolve(), args.doorbell)
             try:
-                boot(work, mode, args.accel)
-                check(work, mode)
+                boot(work, mode, args.accel, args.doorbell)
+                check(work, mode, args.doorbell)
             except Exception:
                 for name in ("serial", "trace"):
                     log = work / name
                     if log.exists():
                         print(log.read_bytes()[-800:].decode(errors="replace"), flush=True)
                 raise
-            print(f"PASS {mode} on {args.accel}, CIA and PCI on both boots, four USB reports", flush=True)
+            pair = ", MSI-X pair" if args.doorbell else ""
+            print(f"PASS {mode} on {args.accel}, CIA and PCI{pair} on both boots, four USB reports", flush=True)
 
 
 if __name__ == "__main__":
