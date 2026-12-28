@@ -73,6 +73,9 @@ INTx while the timer is stopped, and vector cleanup.
 The compatibility check obtains EDU through `pcie.library`, registers a
 server through `bcmpcie.library` and closes the alias. Both INTx and MSI
 must still work until the original server is removed through `pcie.library`.
+The callback checks that A5 contains its own entry address. On the shared
+INTx line, an observer checks that the PCI server acknowledges EDU before
+or after the observer runs, according to the server's Exec priority.
 For INTx the handler masks EDU while its request is pending. The task
 checks that it can unmask EDU after acknowledgement.
 

@@ -19,15 +19,32 @@ struct Record {
     struct pci_dev* mask_board;
     volatile BOOL masked;
     volatile ULONG count, causes;
+    volatile ULONG asserted, acknowledged;
+    volatile BOOL wrong_code;
 };
+
+static ULONG observe(struct Record* record asm("a1"))
+{
+    struct Library* PCIEBase = record->pci;
+    record->asserted |= pci_inl(record->bar + EDU_STATUS);
+    record->acknowledged |= record->causes;
+    return 0;
+}
 
 static ULONG acknowledge(struct Record* record asm("a1"))
 {
+    APTR code;
+    __asm__ volatile ("move.l a5,%0" : "=r"(code));
+
     struct Library* PCIEBase = record->pci;
     ULONG cause = pci_inl(record->bar + EDU_STATUS);
 
     if (!cause) {
         return 0;
+    }
+
+    if (code != (APTR)acknowledge) {
+        record->wrong_code = TRUE;
     }
 
     if (record->mask_board) {
@@ -107,7 +124,14 @@ static LONG exercise(struct ExecBase* SysBase, struct DosLibrary* DOSBase, struc
     struct Record record = {.pci = PCIEBase, .bar = (UBYTE*)board->base_address[0]};
     struct Interrupt server = {
         .is_Node.ln_Type = NT_INTERRUPT,
+        .is_Node.ln_Pri = legacy ? -10 : 10,
         .is_Code = (APTR)acknowledge,
+        .is_Data = &record
+    };
+    struct Interrupt observer = {
+        .is_Node.ln_Type = NT_INTERRUPT,
+        .is_Node.ln_Pri = legacy ? -5 : 5,
+        .is_Code = (APTR)observe,
         .is_Data = &record
     };
 
@@ -148,6 +172,19 @@ static LONG exercise(struct ExecBase* SysBase, struct DosLibrary* DOSBase, struc
         goto detach;
     }
 
+    // The observer runs after the positive-priority PCI server and before
+    // the negative-priority one. Only the PCI server acknowledges EDU.
+    if (type == PCI_IRQ_INTX) {
+        ULONG flags;
+        struct TagItem get[] = {{INTA_Flags, (ULONG)&flags}, {TAG_DONE, 0}};
+
+        if (GetInterruptAttrsA(board->irq, get) != 1 ||
+            AddInterruptServer(board->irq, flags & INTF_TRIGGER, &observer)) {
+            stage = 4;
+            goto detach;
+        }
+    }
+
     for (ULONG i = 0; i < 3; ++i) {
         ULONG bit = 1UL << i;
         record.masked = FALSE;
@@ -179,6 +216,18 @@ static LONG exercise(struct ExecBase* SysBase, struct DosLibrary* DOSBase, struc
         }
 
         stage = 0;
+    }
+
+    if (type == PCI_IRQ_INTX) {
+        RemInterruptServer(board->irq, &observer);
+
+        if (!stage && (record.asserted != (legacy ? 7 : 0) || (!legacy && record.acknowledged != 7))) {
+            stage = 50;
+        }
+    }
+
+    if (!stage && record.wrong_code) {
+        stage = 51;
     }
 
     if (!stage && !legacy && type == PCI_IRQ_INTX && !withoutTimer(SysBase, &record)) {
