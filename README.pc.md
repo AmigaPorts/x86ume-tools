@@ -39,8 +39,9 @@ SYS:PCIIRQCheck
 
 `APICCheck` calls `interrupt.library` directly. It resolves an I/O APIC
 route, allocates four aligned MSI vectors and checks deferred delivery
-to two servers on one vector. It writes `PASS` to `SYS:APICResult` after
-checking server removal and releasing the vectors.
+to two servers on one vector. It also checks that changing the CPU route,
+pending bit or active bit on an idle vector leaves it free for reuse after
+release. A successful run writes `PASS` to `SYS:APICResult`.
 
 `CIACheck` uses an idle vector on each of `ciaa.resource` and `ciab.resource`.
 It checks vector ownership, masking, cancellation, nested Exec Disable/Enable,
