@@ -173,6 +173,8 @@ MODULE Kickstart/pcie.library.kmod
 Boot that configuration and run `build-os4/tests/os4/interrupt_live` from
 AmigaOS 4. It compares the same I/O APIC route through the legacy `main` v1
 and shared `interrupt` v2 interfaces. It also reserves and releases local
-APIC vectors for MSI and MSI-X. It leaves PCI devices untouched and does
-not test interrupt delivery. Success prints `PC interrupt interfaces passed`
+APIC vectors for MSI and MSI-X. It sets `INTA_Pending` on a reserved vector
+and checks masking, deferred delivery through Exec, and the callback order
+with one and two servers. PCI devices remain untouched. Hardware interrupt
+delivery needs a separate test. Success prints `PC interrupt interfaces passed`
 and returns zero.

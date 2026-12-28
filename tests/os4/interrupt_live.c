@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // Exercise the installed PC modules through Exec, without programming a device.
 #include <proto/exec.h>
+#include <proto/dos.h>
 #include <interfaces/interrupt.h>
 #include <stdio.h>
 #include <string.h>
@@ -66,6 +67,92 @@ static BOOL checkMessages(struct InterruptIFace* irq, const struct InterruptCont
     return status == INTERR_OK && valid;
 }
 
+struct Delivery {
+    volatile ULONG count, order;
+    volatile BOOL wrongBase;
+};
+
+struct Listener {
+    struct Delivery* delivery;
+    ULONG id;
+};
+
+static ULONG record(struct ExceptionContext* context, struct ExecBase* sys, APTR data)
+{
+    // Exec software interrupts on Classic have no hardware exception frame.
+    (void)context;
+    struct Listener* listener = data;
+    struct Delivery* delivery = listener->delivery;
+
+    if ((APTR)sys != (APTR)SysBase) {
+        delivery->wrongBase = TRUE;
+    }
+
+    delivery->order = delivery->order * 10 + listener->id;
+    ++delivery->count;
+    return 1;
+}
+
+static BOOL ring(struct InterruptIFace* irq, ULONG number, struct Delivery* delivery, ULONG expected)
+{
+    const struct TagItem set[] = {{INTA_Pending, TRUE}, {TAG_DONE, 0}};
+    ULONG pending, active;
+    const struct TagItem get[] = {
+        {INTA_Pending, (ULONG)&pending}, {INTA_Active, (ULONG)&active}, {TAG_DONE, 0}
+    };
+
+    delivery->count = 0;
+    delivery->order = 0;
+    if (irq->DisableInterrupt(number) || irq->SetInterruptAttrsA(number, set) != 1 ||
+        irq->GetInterruptAttrsA(number, get) != 2 || !pending || active || delivery->count) {
+        return FALSE;
+    }
+
+    IExec->Disable();
+    BOOL deferred = !irq->EnableInterrupt(number) && !delivery->count;
+    IExec->Enable();
+    IDOS->Delay(3);
+
+    return deferred && irq->GetInterruptAttrsA(number, get) == 2 && !pending && !active &&
+        !delivery->wrongBase && delivery->order == expected && delivery->count == (expected == 21 ? 2 : 1);
+}
+
+static BOOL checkDelivery(struct InterruptIFace* irq, APTR key)
+{
+    struct InterruptMessage message;
+    if (irq->AllocInterruptMessages(key, 1, 0, &message)) {
+        return FALSE;
+    }
+
+    ULONG number = message.im_Number;
+    struct Delivery delivery = {0};
+    struct Listener low = {&delivery, 1}, high = {&delivery, 2};
+    struct Interrupt first = {
+        .is_Node.ln_Type = NT_INTERRUPT, .is_Code = (APTR)record, .is_Data = &low
+    };
+    struct Interrupt second = {
+        .is_Node.ln_Type = NT_INTERRUPT, .is_Node.ln_Pri = 5, .is_Code = (APTR)record, .is_Data = &high
+    };
+    BOOL passed = FALSE;
+
+    if (!irq->AddInterruptServer(number, message.im_Flags, &first)) {
+        if (ring(irq, number, &delivery, 1) && !irq->AddInterruptServer(number, message.im_Flags, &second)) {
+            passed = ring(irq, number, &delivery, 21);
+            if (irq->RemInterruptServer(number, &second) || !ring(irq, number, &delivery, 1)) {
+                passed = FALSE;
+            }
+        }
+
+        const struct TagItem clear[] = {{INTA_Pending, FALSE}, {TAG_DONE, 0}};
+        irq->SetInterruptAttrsA(number, clear);
+        if (irq->RemInterruptServer(number, &first)) {
+            passed = FALSE;
+        }
+    }
+
+    return !irq->FreeInterruptMessages(&message, 1) && passed;
+}
+
 static BOOL checkControllers(struct InterruptIFace* irq, struct Interface* legacy)
 {
     struct InterruptController* controller = NULL;
@@ -87,6 +174,11 @@ static BOOL checkControllers(struct InterruptIFace* irq, struct Interface* legac
                 puts("Local APIC message check failed");
                 return FALSE;
             }
+            if (!checkDelivery(irq, controller->ic_Key)) {
+                puts("Software interrupt delivery failed");
+                return FALSE;
+            }
+            puts("Software interrupt delivery passed");
             messages = TRUE;
         }
     }
