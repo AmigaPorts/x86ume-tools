@@ -81,6 +81,10 @@ Exec ColdReboot and checks the installed xHCI and SATA drivers through
 
 In INTx mode the USB controller, HPET and EDU share IRQ 48. After reboot,
 four USB mouse reports must each complete and prompt another transfer.
+The runner then connects a USB tablet, sends an absolute pointer event
+and checks that the guest submits another read. After unplugging the
+tablet it checks that xHCI releases the slot and the original mouse
+still responds. This test runs from the Shell without Workbench or MUI.
 
 Run from the tools checkout with the emulator checkout one directory above.
 Use a current PC build with USB enabled and supply your own Kickstart.

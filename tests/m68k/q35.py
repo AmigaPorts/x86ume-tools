@@ -73,6 +73,15 @@ def wait_for(predicate, description, timeout):
         time.sleep(0.1)
 
 
+def hid_report(stream, trace, slot, event):
+    offset = trace.stat().st_size
+    complete = rb"usb_xhci_queue_event .*ER_TRANSFER, CC_SUCCESS, .*c 0x%02x038001" % slot
+    request = rb"usb_xhci_xfer_start .*slotid %d, epid 3," % slot
+    qmp(stream, "input-send-event", events=[event])
+    wait_for(lambda: re.search(complete + rb"[\s\S]*?" + request, trace.read_bytes()[offset:]),
+             f"slot {slot} HID completion and resubmission", 10)
+
+
 def exercise_usb(work, stream):
     serial = work / "serial"
     trace = work / "trace"
@@ -81,7 +90,6 @@ def exercise_usb(work, stream):
     # QEMU enumerates the keyboard first and the mouse second. Check the
     # transfer event and a fresh request on the same slot and endpoint.
     request = rb"usb_xhci_xfer_start .*slotid 2, epid 3,"
-    complete = rb"usb_xhci_queue_event .*ER_TRANSFER, CC_SUCCESS, .*c 0x02038001"
 
     def ready():
         data = trace.read_bytes()
@@ -93,11 +101,23 @@ def exercise_usb(work, stream):
     if not any(m["current"] and m["name"] == "QEMU HID Mouse" for m in qmp(stream, "query-mice")):
         raise RuntimeError("USB mouse is not active")
 
+    motion = {"type": "rel", "data": {"axis": "x", "value": 13}}
     for _ in range(4):
-        offset = trace.stat().st_size
-        qmp(stream, "input-send-event", events=[{"type": "rel", "data": {"axis": "x", "value": 13}}])
-        wait_for(lambda: re.search(complete + rb"[\s\S]*?" + request, trace.read_bytes()[offset:]),
-                 "mouse completion and resubmission", 10)
+        hid_report(stream, trace, 2, motion)
+
+    # The next free xHCI slot is 3. Wait for the guest to bind the new HID
+    # and submit a read before sending an absolute pointer event.
+    offset = trace.stat().st_size
+    qmp(stream, "device_add", driver="usb-tablet", bus="usb.0", id="tablet")
+    wait_for(lambda: re.search(rb"usb_xhci_xfer_start .*slotid 3, epid 3,", trace.read_bytes()[offset:]),
+             "tablet interrupt request", 10)
+    hid_report(stream, trace, 3, {"type": "abs", "data": {"axis": "x", "value": 12000}})
+
+    offset = trace.stat().st_size
+    qmp(stream, "device_del", id="tablet")
+    wait_for(lambda: b"usb_xhci_slot_disable slotid 3\n" in trace.read_bytes()[offset:],
+             "tablet slot release", 10)
+    hid_report(stream, trace, 2, motion)
 
     # Allow the second Shell pass to finish and FFS to flush its files.
     time.sleep(6)
@@ -224,7 +244,8 @@ def main():
                         print(log.read_bytes()[-800:].decode(errors="replace"), flush=True)
                 raise
             pair = ", MSI-X pair" if args.doorbell else ""
-            print(f"PASS {mode} on {args.accel}, APIC, CIA and PCI{pair} on both boots, four USB reports", flush=True)
+            print(f"PASS {mode} on {args.accel}, APIC, CIA and PCI{pair} on both boots, "
+                  "tablet hotplug and mouse input before and after removal", flush=True)
 
 
 if __name__ == "__main__":
