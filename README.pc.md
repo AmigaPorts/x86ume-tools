@@ -16,7 +16,7 @@ The USB stack has a separate CMake entry point in `rondoval/`. Its Poseidon and 
 
 ## AmigaOS 3 interrupt tests on Q35
 
-Build the two Shell commands with the 68k toolchain from the tools checkout.
+Build the test commands with the 68k toolchain from the tools checkout.
 
 ```sh
 cmake -S tests/m68k -B build-irq -DCMAKE_BUILD_TYPE=Release \
@@ -45,6 +45,33 @@ That line already serves HPET. For comparison, boot with `-device edu,addr=06.0`
 instead to exercise an unshared input. Both runs should print `PASS INTx and MSI`
 and return zero. The test checks deferred delivery across Exec Disable/Enable,
 repeated acknowledgement, INTx while the timer is stopped, and vector cleanup.
+
+### USB interrupts across a warm reboot
+
+The automated test creates a fresh 64 MiB disk for each xHCI interrupt
+mode. It runs `PCIIRQCheck` on both sides of Exec ColdReboot and checks
+the installed xHCI and SATA drivers through `pcie.library`. In INTx mode,
+the USB controller, HPET and EDU share IRQ 48. After reboot, four USB
+mouse reports must each complete and prompt another transfer.
+
+Run from the tools checkout with the emulator checkout one directory above.
+Use a current PC build with USB enabled and supply your own Kickstart.
+The host needs Python 3, amitools (`rdbtool` and `xdftool`), `dtc` and
+`qemu-system-x86_64` with xHCI tracing. Tested with QEMU 11.1.3 and
+amitools 0.11.0.
+
+```sh
+dtc -I dts -O dtb -o build-irq/q35.dtb ../scripts/q35-black.dts
+python3 tests/m68k/q35.py --binaries build-irq --dtb build-irq/q35.dtb \
+    --kernel ../build-q35-bootstrap/Emu68.img.gz \
+    --bootstrap ../build-amigaos/AROSBootstrap-runtime/AROSBootstrap \
+    --kickstart ../build-amigaos/A1200.47.115.q35.rom
+```
+
+The default runs INTx, MSI and MSI-X under TCG with PPC enabled. Use
+`--mode msix` for one mode or `--accel kvm` for a 68k-only KVM run.
+Keep `Q35IRQReboot` on the disposable test disk. The script creates the
+one-shot file that arms it and deletes the temporary disk on exit.
 
 ## AmigaOS 4 driver tests
 
