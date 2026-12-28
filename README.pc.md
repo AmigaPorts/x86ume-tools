@@ -43,6 +43,11 @@ to two servers on one vector. It also checks that changing the CPU route,
 pending bit or active bit on an idle vector leaves it free for reuse after
 release. A successful run writes `PASS` to `SYS:APICResult`.
 
+Return message vectors through the API that allocated them. The legacy
+names `apic.intc` and `gic400.library` share allocations with each other.
+`APICCheck` verifies that neither can release a vector reserved through
+`interrupt.library` v2 and that v2 leaves legacy allocations intact.
+
 `CIACheck` uses an idle vector on each of `ciaa.resource` and `ciab.resource`.
 It checks vector ownership, masking, cancellation, nested Exec Disable/Enable,
 callback registers and level-6 delivery. Each callback raises a second request.
