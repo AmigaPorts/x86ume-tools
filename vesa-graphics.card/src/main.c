@@ -220,7 +220,7 @@ static APTR initLib(struct FramebufferBase* base asm("d0"), BPTR seglist asm("a0
     struct ExecBase* SysBase asm("a6"))
 {
     base->card.ExecBase = SysBase;
-    base->card.SegList = (APTR)seglist;
+    base->card.SegList = (__typeof__(base->card.SegList))seglist;
     base->card.Name = (APTR)board_name;
     base->boards.lh_Head = (APTR)&base->boards.lh_Tail;
     base->boards.lh_TailPred = (APTR)&base->boards.lh_Head;
