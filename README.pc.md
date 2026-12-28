@@ -52,9 +52,16 @@ It programs EDU and briefly stops and restarts the system timer.
 
 On the tested Q35 configuration, slot 1a prints `INTx IRQ 48, existing servers 1`.
 That line already serves HPET. For comparison, boot with `-device edu,addr=06.0`
-instead to exercise an unshared input. Both runs should print `PASS INTx and MSI`
-and return zero. The test checks deferred delivery across Exec Disable/Enable,
-repeated acknowledgement, INTx while the timer is stopped, and vector cleanup.
+instead to exercise an unshared input. Both runs should print
+`PASS INTx and MSI through both PCI names` and return zero. The test checks
+deferred delivery across Exec Disable/Enable, repeated acknowledgement,
+INTx while the timer is stopped, and vector cleanup.
+
+The compatibility check obtains EDU through `pcie.library`, registers a
+server through `bcmpcie.library` and closes the alias. Both INTx and MSI
+must still work until the original server is removed through `pcie.library`.
+For INTx the handler masks EDU while its request is pending. The task
+checks that it can unmask EDU after acknowledgement.
 
 ### USB interrupts across a warm reboot
 

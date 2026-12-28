@@ -175,7 +175,7 @@ def check(work, mode, doorbell):
     for phase in ("Before", "After"):
         reports = [
             ("CIA" + phase, "PASS CIA-A and CIA-B"),
-            (phase, f"INTx IRQ 48, existing servers {peers}\nPASS INTx and MSI"),
+            (phase, f"INTx IRQ 48, existing servers {peers}\nPASS INTx and MSI through both PCI names"),
             ("Drivers" + phase, f"xHCI type {vector} IRQ 48, AHCI MSI, EDU released"),
         ]
         if doorbell:
