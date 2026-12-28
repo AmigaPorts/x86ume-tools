@@ -13,3 +13,21 @@ cmake --build build --target AROSBootstrap graphics.library_header vesa-graphics
 ```
 
 The USB stack has a separate CMake entry point in `rondoval/`. Its Poseidon and xHCI modules retain their respective licenses.
+
+## AmigaOS 4 driver tests
+
+Use the AmigaOS 4 PowerPC toolchain with Newlib and the
+[SFDC build for named interfaces](https://github.com/AmigaPorts/sfdc/tree/f81a6a728cae1e18a382a19785303bbe7b1cab00)
+on the build host's PATH. From the tools checkout, run
+
+```sh
+cmake -S . -B build-os4 -DCMAKE_BUILD_TYPE=Release -DPPC_CRT=custom \
+    -DSFDC_EXECUTABLE="$(command -v sfdc)" \
+    -DCMAKE_TOOLCHAIN_FILE=/opt/ppc-amigaos/lib/ppc-amigaos.cmake
+cmake --build build-os4 --target os4-tests --parallel
+```
+
+Run the programs in `build-os4/tests/os4/` from AmigaOS 4. For example,
+`pcie_control` tests PCI commands and function reset with simulated configuration
+space. Each program returns zero on success. The tests use simulated devices
+and Exec interfaces and stay out of the default build and installation.
