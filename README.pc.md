@@ -130,6 +130,11 @@ interrupt once on the original IRQ. A late removal request from the old
 server must leave the new one active. Each callback checks the IRQ in D0,
 its data in A1, its entry address in A5 and ExecBase in A6.
 
+Finally the test frees the drained pair with both servers still attached
+and allocates a single vector. The unused entry must stay masked. The new
+server must remain idle until signalled and then receive one interrupt.
+None of the previous servers should run again.
+
 ## AmigaOS 4 driver tests
 
 Use the AmigaOS 4 PowerPC toolchain with Newlib and the

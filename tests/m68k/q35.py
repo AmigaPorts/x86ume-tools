@@ -202,7 +202,8 @@ def check(work, mode, doorbell):
             ("Drivers" + phase, f"xHCI type {vector} IRQ 48, AHCI MSI, EDU released"),
         ]
         if doorbell:
-            reports.append(("Pair" + phase, "PASS MSI-X pair, server replacement and callback registers"))
+            reports.append(("Pair" + phase,
+                            "PASS MSI-X pair, server replacement, callback registers and reallocation"))
 
         for name, expected in reports:
             subprocess.run(["xdftool", "test.raw", "open", "part=DH0", "+", "read", name, name],
