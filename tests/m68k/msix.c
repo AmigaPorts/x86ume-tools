@@ -13,13 +13,36 @@ enum { IV_POSITION = 8, DOORBELL = 12, PCI_CAP_MSIX = 0x11 };
 
 struct Counter {
     volatile ULONG count, irq;
+    APTR expected;
+    volatile BOOL wrong_entry;
 };
 
-static ULONG receive(ULONG irq asm("d0"), struct Counter* counter asm("a1"))
+// Read the entry registers in the server itself, before any library calls.
+static inline __attribute__((always_inline)) ULONG recordDelivery(ULONG irq, struct Counter* counter, APTR handler)
 {
+    APTR code;
+    UBYTE valid_exec;
+    __asm__ volatile ("move.l a5,%0\n\tcmpa.l 4.w,a6\n\tseq %1"
+                      : "=a"(code), "=d"(valid_exec) : : "cc");
+
+    if (handler != counter->expected || code != handler || !valid_exec ||
+        (counter->count && irq != counter->irq)) {
+        counter->wrong_entry = TRUE;
+    }
+
     counter->irq = irq;
     ++counter->count;
     return 1;
+}
+
+static ULONG receive(ULONG irq asm("d0"), struct Counter* counter asm("a1"))
+{
+    return recordDelivery(irq, counter, (APTR)receive);
+}
+
+static ULONG receiveReplacement(ULONG irq asm("d0"), struct Counter* counter asm("a1"))
+{
+    return recordDelivery(irq, counter, (APTR)receiveReplacement);
 }
 
 static LONG exercise(struct DosLibrary* DOSBase, struct Library* PCIEBase, struct pci_dev* board, APTR pending)
@@ -41,6 +64,7 @@ static LONG exercise(struct DosLibrary* DOSBase, struct Library* PCIEBase, struc
 
     stage = 5;
     for (ULONG i = 0; i < 2; ++i) {
+        counters[i].expected = (APTR)receive;
         servers[i].is_Node.ln_Type = NT_INTERRUPT;
         servers[i].is_Code = (APTR)receive;
         servers[i].is_Data = &counters[i];
@@ -107,10 +131,10 @@ static LONG exercise(struct DosLibrary* DOSBase, struct Library* PCIEBase, struc
         goto done;
     }
 
-    struct Counter next = {0};
+    struct Counter next = { .expected = (APTR)receiveReplacement };
     struct Interrupt replacement = {
         .is_Node.ln_Type = NT_INTERRUPT,
-        .is_Code = (APTR)receive,
+        .is_Code = (APTR)receiveReplacement,
         .is_Data = &next,
     };
 
@@ -136,7 +160,7 @@ static LONG exercise(struct DosLibrary* DOSBase, struct Library* PCIEBase, struc
 
     if (next.count == 2 && next.irq == counters[1].irq && counters[1].count == 2 &&
         counters[0].count == 4 && !(pci_inl(pending) & 3)) {
-        stage = 0;
+        stage = counters[0].wrong_entry || counters[1].wrong_entry || next.wrong_entry ? 19 : 0;
     }
 
 remove_replacement:
@@ -210,7 +234,7 @@ LONG __attribute__((used, section(".text.entry"))) entry(void)
     if (result) {
         VPrintf((APTR)"FAIL MSI-X %ld\n", &result);
     } else {
-        VPrintf((APTR)"PASS MSI-X pair and server replacement\n", NULL);
+        VPrintf((APTR)"PASS MSI-X pair, server replacement and callback registers\n", NULL);
     }
 
     Flush(Output());

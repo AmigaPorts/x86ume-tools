@@ -124,9 +124,11 @@ other vector should fire. The masked vector must show up in the pending
 bit array and fire once when unmasked. The test then swaps the vectors.
 
 After both vectors drain, the test removes one server and signals both
-vectors again. The remaining server should keep running. The new server
-must receive the pending interrupt once on the original IRQ. A late
-removal request from the old server must leave the new one active.
+vectors again. The remaining server should keep running. The replacement
+uses a different callback and data pointer. It must receive the pending
+interrupt once on the original IRQ. A late removal request from the old
+server must leave the new one active. Each callback checks the IRQ in D0,
+its data in A1, its entry address in A5 and ExecBase in A6.
 
 ## AmigaOS 4 driver tests
 
