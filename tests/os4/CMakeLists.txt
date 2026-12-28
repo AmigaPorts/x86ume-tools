@@ -18,6 +18,11 @@ endfunction()
 
 os4_test(apic_test apic.intc apic interrupt_controller apic)
 
+foreach(test board pci)
+    os4_test(nvidia_${test} nvidia.card ${test}_test nvidia_gm206)
+    target_include_directories(nvidia_${test} PRIVATE "${PROJECT_SOURCE_DIR}/nvidia.card/include")
+endforeach()
+
 # PCI uses the shared v2 SDK. HPET still needs the controller's v1 methods.
 foreach(test config_mapping control dma state)
     os4_test(pcie_${test} pcie.library ${test} pcie_catalog pcie devicetree interrupt)

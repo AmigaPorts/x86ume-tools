@@ -31,3 +31,7 @@ Run the programs in `build-os4/tests/os4/` from AmigaOS 4. For example,
 `pcie_control` tests PCI commands and function reset with simulated configuration
 space. Each program returns zero on success. The tests use simulated devices
 and Exec interfaces and stay out of the default build and installation.
+
+`nvidia_pci` needs no input files. For `nvidia_board`, supply a GTX 960 VBIOS
+and an HDMI EDID advertising 1080p60 (VIC 16) in that order. For example,
+run `nvidia_board GTX960.rom HDMI.edid` in the AmigaOS shell.

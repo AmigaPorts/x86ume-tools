@@ -16,6 +16,7 @@ if(AMIGAOS4)
     add_subdirectory(virtionet.device)
     set(VIRTIOGPU_OS4_CARD ON)
     add_subdirectory(virtiogfx.card)
+    add_subdirectory(nvidia.card EXCLUDE_FROM_ALL)
     add_subdirectory(tests/os4 EXCLUDE_FROM_ALL)
 
     add_custom_target(Emu68-tools ALL
