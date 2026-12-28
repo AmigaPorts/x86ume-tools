@@ -91,8 +91,12 @@ within the PC address range.
 
 On each boot, `MSIXCheck` masks one vector and signals both. Only the
 other vector should fire. The masked vector must show up in the pending
-bit array and fire once when unmasked. The test swaps the vectors, then
-removes one server and checks that the other still receives interrupts.
+bit array and fire once when unmasked. The test then swaps the vectors.
+
+After both vectors drain, the test removes one server and signals both
+vectors again. The remaining server should keep running. The new server
+must receive the pending interrupt once on the original IRQ. A late
+removal request from the old server must leave the new one active.
 
 ## AmigaOS 4 driver tests
 

@@ -97,12 +97,50 @@ static LONG exercise(struct DosLibrary* DOSBase, struct Library* PCIEBase, struc
         goto done;
     }
 
+    // Signal the vacant vector only after detaching its idle server.
+    // The device must hold the message while its peer keeps running.
+    pci_outl(1, bar + DOORBELL);
     pci_outl(0, bar + DOORBELL);
     Delay(3);
 
-    if (counters[0].count == 3 && counters[1].count == 2) {
+    if (counters[0].count != 3 || counters[1].count != 2 || (pci_inl(pending) & 3) != 2) {
+        goto done;
+    }
+
+    struct Counter next = {0};
+    struct Interrupt replacement = {
+        .is_Node.ln_Type = NT_INTERRUPT,
+        .is_Code = (APTR)receive,
+        .is_Data = &next,
+    };
+
+    stage = 16;
+    if (AddIntVectorServer(board, 1, &replacement) != PCIE_OK) {
+        goto done;
+    }
+
+    Delay(3);
+    stage = 17;
+
+    if (next.count != 1 || next.irq != counters[1].irq || counters[1].count != 2 ||
+        counters[0].count != 3 || (pci_inl(pending) & 3)) {
+        goto remove_replacement;
+    }
+
+    // A late removal by the previous owner must leave the new server intact.
+    RemIntVectorServer(board, 1, &servers[1]);
+    pci_outl(1, bar + DOORBELL);
+    pci_outl(0, bar + DOORBELL);
+    Delay(3);
+    stage = 18;
+
+    if (next.count == 2 && next.irq == counters[1].irq && counters[1].count == 2 &&
+        counters[0].count == 4 && !(pci_inl(pending) & 3)) {
         stage = 0;
     }
+
+remove_replacement:
+    RemIntVectorServer(board, 1, &replacement);
 
 done:
     while (attached) {
@@ -172,7 +210,7 @@ LONG __attribute__((used, section(".text.entry"))) entry(void)
     if (result) {
         VPrintf((APTR)"FAIL MSI-X %ld\n", &result);
     } else {
-        VPrintf((APTR)"PASS MSI-X pair\n", NULL);
+        VPrintf((APTR)"PASS MSI-X pair and server replacement\n", NULL);
     }
 
     Flush(Output());
