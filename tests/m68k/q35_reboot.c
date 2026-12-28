@@ -68,7 +68,9 @@ LONG __attribute__((used, section(".text.entry"))) entry(void)
     if (passed && lock) {
         passed = FALSE;
 
-        if (DeleteFile(marker)) {
+        // APICCheck writes the same file on each boot. Preserve this
+        // result and require the second session to create a fresh one.
+        if (Rename((CONST_STRPTR)"SYS:APICResult", (CONST_STRPTR)"SYS:APICBefore") && DeleteFile(marker)) {
             // Give FFS time to commit the result and marker deletion.
             Delay(250);
             ColdReboot();

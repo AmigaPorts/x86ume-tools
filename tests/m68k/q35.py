@@ -39,6 +39,7 @@ Else
   SYS:CIACheck >SYS:CIAAfter
   SYS:PCIIRQCheck >SYS:After
 EndIf
+SYS:APICCheck
 SYS:Q35IRQReboot
 """)
     (work / "Q35-IRQ-Reboot-Once").write_text("once\n")
@@ -48,6 +49,7 @@ SYS:Q35IRQReboot
     subprocess.run(["xdftool", "test.raw", "open", "part=DH0", "+", "format", "IRQCheck", "ffs",
                     "+", "makedir", "S", "+", "write", "Startup-Sequence", "S/Startup-Sequence",
                     "+", "write", "Q35-IRQ-Reboot-Once", "Q35-IRQ-Reboot-Once",
+                    "+", "write", binaries / "APICCheck", "APICCheck",
                     "+", "write", binaries / "CIACheck", "CIACheck",
                     "+", "write", binaries / "PCIIRQCheck", "PCIIRQCheck",
                     "+", "write", binaries / "Q35IRQReboot", "Q35IRQReboot", *extra], cwd=work, check=True)
@@ -174,6 +176,7 @@ def check(work, mode, doorbell):
 
     for phase in ("Before", "After"):
         reports = [
+            ("APICBefore" if phase == "Before" else "APICResult", "PASS"),
             ("CIA" + phase, "PASS CIA-A and CIA-B"),
             (phase, f"INTx IRQ 48, existing servers {peers}\nPASS INTx and MSI through both PCI names"),
             ("Drivers" + phase, f"xHCI type {vector} IRQ 48, AHCI MSI, EDU released"),
@@ -221,7 +224,7 @@ def main():
                         print(log.read_bytes()[-800:].decode(errors="replace"), flush=True)
                 raise
             pair = ", MSI-X pair" if args.doorbell else ""
-            print(f"PASS {mode} on {args.accel}, CIA and PCI{pair} on both boots, four USB reports", flush=True)
+            print(f"PASS {mode} on {args.accel}, APIC, CIA and PCI{pair} on both boots, four USB reports", flush=True)
 
 
 if __name__ == "__main__":

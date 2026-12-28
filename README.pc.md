@@ -37,8 +37,10 @@ SYS:CIACheck
 SYS:PCIIRQCheck
 ```
 
-`APICCheck` writes `PASS` to `SYS:APICResult` after testing software delivery
-and server chaining.
+`APICCheck` calls `interrupt.library` directly. It resolves an I/O APIC
+route, allocates four aligned MSI vectors and checks deferred delivery
+to two servers on one vector. It writes `PASS` to `SYS:APICResult` after
+checking server removal and releasing the vectors.
 
 `CIACheck` uses an idle vector on each of `ciaa.resource` and `ciab.resource`.
 It checks vector ownership, masking, cancellation, nested Exec Disable/Enable,
@@ -66,10 +68,13 @@ checks that it can unmask EDU after acknowledgement.
 ### USB interrupts across a warm reboot
 
 The automated test creates a fresh 64 MiB disk for each xHCI interrupt
-mode. It runs `CIACheck` and `PCIIRQCheck` before and after Exec ColdReboot
-and checks the installed xHCI and SATA drivers through `pcie.library`. In INTx mode,
-the USB controller, HPET and EDU share IRQ 48. After reboot, four USB
-mouse reports must each complete and prompt another transfer.
+mode. It runs `CIACheck`, `PCIIRQCheck` and `APICCheck` before and after
+Exec ColdReboot and checks the installed xHCI and SATA drivers through
+`pcie.library`. The reboot command saves the first APIC result as
+`SYS:APICBefore` so each boot must produce its own passing result.
+
+In INTx mode the USB controller, HPET and EDU share IRQ 48. After reboot,
+four USB mouse reports must each complete and prompt another transfer.
 
 Run from the tools checkout with the emulator checkout one directory above.
 Use a current PC build with USB enabled and supply your own Kickstart.
