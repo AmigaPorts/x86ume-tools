@@ -14,6 +14,38 @@ cmake --build build --target AROSBootstrap graphics.library_header vesa-graphics
 
 The USB stack has a separate CMake entry point in `rondoval/`. Its Poseidon and xHCI modules retain their respective licenses.
 
+## AmigaOS 3 interrupt tests on Q35
+
+Build the two Shell commands with the 68k toolchain from the tools checkout.
+
+```sh
+cmake -S tests/m68k -B build-irq -DCMAKE_BUILD_TYPE=Release \
+    -DM68K_CPU=custom -DM68K_FPU=custom -DM68K_CRT=custom
+cmake --build build-irq --target m68k-interrupt-tests
+```
+
+Use a disposable AmigaOS 3 disk in QEMU with the current PC extension ROM.
+Copy `build-irq/APICCheck` and `build-irq/PCIIRQCheck` to `SYS:`. Add
+`-device edu,addr=1a.0` to the Q35 command line, leaving slot 1a free for
+[QEMU’s EDU test device](https://www.qemu.org/docs/master/specs/edu.html).
+Run these commands from the AmigaDOS Shell.
+
+```text
+SYS:APICCheck
+Type SYS:APICResult
+SYS:PCIIRQCheck
+```
+
+`APICCheck` writes `PASS` to `SYS:APICResult` after testing software delivery
+and server chaining. Run `PCIIRQCheck` **only in the QEMU test guest**.
+It programs EDU and briefly stops and restarts the system timer.
+
+On the tested Q35 configuration, slot 1a prints `INTx IRQ 48, existing servers 1`.
+That line already serves HPET. For comparison, boot with `-device edu,addr=06.0`
+instead to exercise an unshared input. Both runs should print `PASS INTx and MSI`
+and return zero. The test checks deferred delivery across Exec Disable/Enable,
+repeated acknowledgement, INTx while the timer is stopped, and vector cleanup.
+
 ## AmigaOS 4 driver tests
 
 Use the AmigaOS 4 PowerPC toolchain with Newlib and the

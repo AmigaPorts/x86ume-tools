@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+cmake_minimum_required(VERSION 3.14)
+
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(pc_interrupt_tests LANGUAGES C)
+    set(tools "${CMAKE_CURRENT_SOURCE_DIR}/../..")
+    set(PC_INTERRUPT_SOURCE "${tools}/interrupt.library")
+    foreach(module IN ITEMS devicetree.resource apic.intc pcie.library)
+        add_subdirectory("${tools}/${module}" "${module}" EXCLUDE_FROM_ALL)
+    endforeach()
+endif()
+
+function(interrupt_test name source)
+    add_executable(${name} "${source}")
+    target_link_libraries(${name} PRIVATE ${ARGN})
+    target_compile_options(${name} PRIVATE -Os -m68040 -ffreestanding -fomit-frame-pointer -Wall -Werror)
+    set(layout "${CMAKE_CURRENT_SOURCE_DIR}/shell.lds")
+    target_link_options(${name} PRIVATE -nostdlib -nostartfiles "-Wl,-T${layout}")
+    set_property(TARGET ${name} APPEND PROPERTY LINK_DEPENDS "${layout}")
+endfunction()
+
+interrupt_test(APICCheck ../../apic.intc/tests/core.c interrupt)
+interrupt_test(PCIIRQCheck pci_irq.c pcie interrupt)
+target_compile_options(PCIIRQCheck PRIVATE -Wextra)
+add_custom_target(m68k-interrupt-tests DEPENDS APICCheck PCIIRQCheck)
