@@ -35,3 +35,23 @@ and Exec interfaces and stay out of the default build and installation.
 `nvidia_pci` needs no input files. For `nvidia_board`, supply a GTX 960 VBIOS
 and an HDMI EDID advertising 1080p60 (VIC 16) in that order. For example,
 run `nvidia_board GTX960.rom HDMI.edid` in the AmigaOS shell.
+
+### Checking the running interrupt modules
+
+Build the separate PC integration test with
+`cmake --build build-os4 --target interrupt_live`. In the OS4 KickLayout,
+load these modules in order, adjusting the volume and path to your setup.
+
+```text
+MODULE Kickstart/devicetree.resource.kmod
+MODULE Kickstart/interrupt.library.kmod
+MODULE Kickstart/apic.intc.kmod
+MODULE Kickstart/pcie.library.kmod
+```
+
+Boot that configuration and run `build-os4/tests/os4/interrupt_live` from
+AmigaOS 4. It compares the same I/O APIC route through the legacy `main` v1
+and shared `interrupt` v2 interfaces. It also reserves and releases local
+APIC vectors for MSI and MSI-X. It leaves PCI devices untouched and does
+not test interrupt delivery. Success prints `PC interrupt interfaces passed`
+and returns zero.

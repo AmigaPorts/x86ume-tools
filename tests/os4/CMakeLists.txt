@@ -57,3 +57,14 @@ foreach(test callbacks rings)
 endforeach()
 target_sources(virtionet_callbacks PRIVATE "${net}/os4/callbacks.c")
 target_sources(virtionet_rings PRIVATE "${net}/transport.c" "${net}/hardware.c")
+
+# Run separately on a PC booted with the split interrupt modules. The v1
+# and v2 SDKs define incompatible types under the same header names.
+add_library(interrupt_legacy OBJECT interrupt_legacy.c)
+target_link_libraries(interrupt_legacy PRIVATE apic)
+add_executable(interrupt_live interrupt_live.c $<TARGET_OBJECTS:interrupt_legacy>)
+target_link_libraries(interrupt_live PRIVATE interrupt)
+foreach(target interrupt_live interrupt_legacy)
+    target_compile_options(${target} PRIVATE -mcrt=newlib -O2 -Wall -Wextra -Werror)
+endforeach()
+target_link_options(interrupt_live PRIVATE -mcrt=newlib)
