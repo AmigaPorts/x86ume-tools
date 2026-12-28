@@ -182,13 +182,29 @@ static void panCardDisplay(struct BoardInfo* board asm("a0"), UBYTE* memory asm(
     ReleaseSemaphore(&state->lock);
 }
 
-static APTR calculateAddress(struct BoardInfo* board asm("a0"), APTR memory asm("a1"),
+static APTR calculateAddressLegacy(struct BoardInfo* board asm("a0"), APTR memory asm("a1"),
     struct RenderInfo* render asm("d0"), RGBFTYPE format asm("d7"))
 {
-    (void)board; (void)render; (void)format;
+    (void)board;
+    (void)render;
+    (void)format;
+
     // The render pool is ordinary guest RAM with one aperture, no byte swapping.
     return memory;
 }
+
+// Newer Picasso96 SDKs pass an extra word in D1.
+static APTR calculateAddressWithD1(struct BoardInfo* board asm("a0"), APTR memory asm("a1"),
+    struct RenderInfo* render asm("d0"), UWORD extra asm("d1"), RGBFTYPE format asm("d7"))
+{
+    (void)extra;
+    return calculateAddressLegacy(board, memory, render, format);
+}
+
+static __typeof__(((struct BoardInfo*)0)->CalculateMemory) const calculateAddress =
+    _Generic(((struct BoardInfo*)0)->CalculateMemory,
+        __typeof__(&calculateAddressLegacy): calculateAddressLegacy,
+        __typeof__(&calculateAddressWithD1): calculateAddressWithD1);
 
 static ULONG compatibleFormats(struct BoardInfo* board asm("a0"), RGBFTYPE format asm("d7"))
 {
