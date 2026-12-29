@@ -132,3 +132,6 @@
 [submodule "apic.intc"]
 	path = apic.intc
 	url = https://github.com/AmigaPorts/apic.intc.git
+[submodule "FPUTest"]
+	path = FPUTest
+	url = https://github.com/michalsc/FPUTest.git

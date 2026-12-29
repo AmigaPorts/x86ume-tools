@@ -47,6 +47,7 @@ else()
 endif()
 
 add_subdirectory(EmuControl)
+add_subdirectory(FPUTest)
 add_subdirectory(VideoCore.card)
 add_subdirectory(WiFiPi.device)
 add_subdirectory(BinaryContribs)
@@ -106,6 +107,7 @@ add_custom_target(Emu68-tools ALL
         VideoCore.card
         virtiogfx.card
         WiFiPi.device
+        FPUTest
         EmuControl
         graphics.library_header
         pcie.library_header
