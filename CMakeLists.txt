@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(Emu68-tools VERSION 1.1.0)
+project(Emu68-tools VERSION 26.0.0)
 
 # Preserve the language version used by the original cross-toolchain.
 set(CMAKE_C_STANDARD 11)
@@ -37,7 +37,15 @@ add_subdirectory(cma.resource)
 add_subdirectory(mailbox.resource)
 add_subdirectory(powerpc.library)
 add_subdirectory(unicam.resource)
-add_subdirectory(gic400.library)
+
+# The current ROM supplies GIC400. Keep the standalone driver available for older ROMs.
+option(EMU68_BUILD_GIC400_LIBRARY "Build the legacy GIC400 driver instead of the ROM SDK" OFF)
+if(EMU68_BUILD_GIC400_LIBRARY)
+    add_subdirectory(gic400.library)
+else()
+    add_subdirectory(sdk/gic400.library)
+endif()
+
 add_subdirectory(EmuControl)
 add_subdirectory(VideoCore.card)
 add_subdirectory(WiFiPi.device)
@@ -85,7 +93,7 @@ add_custom_target(Emu68-tools ALL
         devicetree.resource
         cma.resource_header
         powerpc.library_header
-        gic400.library
+        $<$<BOOL:${EMU68_BUILD_GIC400_LIBRARY}>:gic400.library>
         mailbox.resource
         unicam.resource
         i2c.library
