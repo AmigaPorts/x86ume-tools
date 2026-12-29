@@ -148,7 +148,30 @@ def setup_doorbell(stack, args):
     return (device.fileno(),)
 
 
-def boot(work, mode, accel, doorbell):
+def check_ahci_handoff(trace):
+    # SeaBIOS starts both controllers. Each subsequent startup must follow
+    # a shutdown of both controllers, including across the warm reboot.
+    changes = {b"19.0": [], b"1f.2": []}
+    command = re.compile(rb"pci_cfg_write ich9-ahci 00:(\S+) @0x4 <- (0x[0-9a-fA-F]+)")
+    with trace.open("rb") as log:
+        for line, event in enumerate(log, 1):
+            match = command.search(event)
+            if match and match[1] in changes:
+                edges = changes[match[1]]
+                if bool(int(match[2], 16) & 4) != bool(len(edges) % 2):
+                    edges.append(line)
+
+    if any(len(edges) != 5 for edges in changes.values()):
+        raise RuntimeError(f"Expected firmware start and two AHCI stop/start cycles: {changes}")
+
+    for stop in (1, 3):
+        if max(edges[stop - 1] for edges in changes.values()) > min(edges[stop] for edges in changes.values()):
+            raise RuntimeError(f"Expected both AHCI controllers active before handoff: {changes}")
+        if max(edges[stop] for edges in changes.values()) > min(edges[stop + 1] for edges in changes.values()):
+            raise RuntimeError(f"AHCI bus mastering resumed before both controllers stopped: {changes}")
+
+
+def boot(work, mode, accel, doorbell, dual_ahci):
     cpu = "max" if accel == "tcg" else "host,host-phys-bits=off,phys-bits=38"
     if doorbell and accel == "tcg":
         # Keep the 64-bit shared memory BAR within the PC physical window.
@@ -163,10 +186,17 @@ def boot(work, mode, accel, doorbell):
         "-device", "qemu-xhci,id=usb,addr=1a.0," + MODES[mode][0], "-device", "edu,addr=1b.0",
         "-device", "usb-kbd,bus=usb.0", "-device", "usb-mouse,bus=usb.0",
         "-kernel", "Emu68.img", "-initrd", "AROSBootstrap,kick.rom,q35.dtb", "-append", flags,
-        "-drive", "file=test.raw,format=raw,if=none,id=test", "-device", "ide-hd,drive=test,bus=ide.0",
+        "-drive", "file=test.raw,format=raw,if=none,id=test",
+        "-device", "ide-hd,drive=test,bus=ide.0" + (",bootindex=1" if dual_ahci else ""),
         "-serial", "file:serial", "-monitor", "none", "-no-reboot", "-qmp", "stdio",
         "-trace", "enable=usb_xhci_*",
     ]
+    if dual_ahci:
+        args.extend(["-device", "ich9-ahci,id=extra,addr=19.0",
+                     "-drive", "file=null-co://,if=none,id=blank,format=raw",
+                     "-device", "ide-hd,drive=blank,bus=extra.0,bootindex=2",
+                     "-trace", "enable=pci_cfg_write"])
+
     host, guest = socket.socketpair()
     with host, guest, (work / "trace").open("wb") as log, ExitStack() as stack:
         fds = setup_doorbell(stack, args) if doorbell else ()
@@ -220,6 +250,7 @@ def main():
     parser.add_argument("--mode", choices=MODES)
     parser.add_argument("--accel", choices=("tcg", "kvm"), default="tcg")
     parser.add_argument("--doorbell", action="store_true", help="also check a pair of MSI-X vectors on Linux")
+    parser.add_argument("--dual-ahci", action="store_true", help="check PCI bus master ordering with two SATA controllers")
     args = parser.parse_args()
 
     if args.doorbell and not hasattr(os, "eventfd"):
@@ -236,7 +267,9 @@ def main():
             shutil.copyfile(args.dtb, work / "q35.dtb")
             make_disk(work, args.binaries.resolve(), args.doorbell)
             try:
-                boot(work, mode, args.accel, args.doorbell)
+                boot(work, mode, args.accel, args.doorbell, args.dual_ahci)
+                if args.dual_ahci:
+                    check_ahci_handoff(work / "trace")
                 check(work, mode, args.doorbell)
             except Exception:
                 for name in ("serial", "trace"):
@@ -245,6 +278,8 @@ def main():
                         print(log.read_bytes()[-800:].decode(errors="replace"), flush=True)
                 raise
             pair = ", MSI-X pair" if args.doorbell else ""
+            if args.dual_ahci:
+                pair += ", dual AHCI handoff"
             print(f"PASS {mode} on {args.accel}, APIC, CIA and PCI{pair} on both boots, "
                   "tablet hotplug and mouse input before and after removal", flush=True)
 
