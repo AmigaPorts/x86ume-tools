@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.14.0)
-project(Emu68-tools VERSION 26.0.0)
+project(Emu68-tools VERSION 26.1.0)
 
 # Preserve the language version used by the original cross-toolchain.
 set(CMAKE_C_STANDARD 11)
@@ -47,6 +47,7 @@ else()
 endif()
 
 add_subdirectory(EmuControl)
+add_subdirectory(MakeMMUConfig)
 add_subdirectory(FPUTest)
 add_subdirectory(VideoCore.card)
 add_subdirectory(WiFiPi.device)
@@ -98,6 +99,7 @@ add_custom_target(Emu68-tools ALL
         mailbox.resource
         unicam.resource
         i2c.library
+        MakeMMUConfig
         SetClockI2C
         P96Modes
         Emu68BootMenu
