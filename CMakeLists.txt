@@ -8,14 +8,25 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 add_subdirectory(devicetree.resource)
 set(PC_INTERRUPT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/interrupt.library")
 
+add_subdirectory(apic.intc)
+add_subdirectory(pcie.library)
+add_subdirectory(i2c.library)
+add_subdirectory(PS2Input)
+add_subdirectory(HIDI2CInput)
+add_subdirectory(timer.device)
+add_subdirectory(sata.device)
+add_subdirectory(virtionet.device)
+
 if(AMIGAOS4)
-    add_subdirectory(apic.intc)
-    add_subdirectory(pcie.library)
-    add_subdirectory(timer.device)
-    add_subdirectory(sata.device)
-    add_subdirectory(virtionet.device)
     set(VIRTIOGPU_OS4_CARD ON)
-    add_subdirectory(virtiogfx.card)
+else()
+    add_subdirectory(rtg3d.library)
+endif()
+add_subdirectory(virtiogfx.card)
+add_subdirectory(intelgfx.card)
+
+if(AMIGAOS4)
+    add_subdirectory(rondoval/xhci/xhci.usbhcd)
     add_subdirectory(nvidia.card EXCLUDE_FROM_ALL)
     add_subdirectory(tests/os4 EXCLUDE_FROM_ALL)
 
@@ -25,6 +36,11 @@ if(AMIGAOS4)
             interrupt.library.kmod
             apic.intc.kmod
             pcie.library.kmod
+            i2c.library
+            PS2Input
+            HIDI2CInput
+            xhci.usbhcd
+            intelgfx.card
             hpet.timer.kmod
             sata.device.kmod
             virtionet.device
@@ -55,11 +71,7 @@ add_subdirectory(BinaryContribs)
 add_subdirectory(Emu68Contribs)
 
 add_subdirectory(common)
-add_subdirectory(apic.intc)
-add_subdirectory(pcie.library)
 add_subdirectory(tests/m68k EXCLUDE_FROM_ALL)
-add_subdirectory(rtg3d.library)
-add_subdirectory(i2c.library)
 add_subdirectory(SetClockI2C)
 add_subdirectory(vesa-graphics.card)
 add_subdirectory(nvidia.card)
@@ -68,17 +80,12 @@ add_subdirectory(intelhd.audio)
 add_subdirectory(ogles2.library)
 add_subdirectory(ogles3.library)
 add_subdirectory(matrox.card)
-add_subdirectory(intelgfx.card)
-add_subdirectory(virtiogfx.card)
 add_subdirectory(P96Modes)
-add_subdirectory(sata.device)
 add_subdirectory(bcm5720.device)
-add_subdirectory(virtionet.device)
 add_subdirectory(intelgigabit.device)
 add_subdirectory(draco.resource)
 add_subdirectory(dracomouse.resource)
 add_subdirectory(cia.resource)
-add_subdirectory(timer.device)
 add_subdirectory(battclock.resource)
 add_subdirectory(graphics.library)
 add_subdirectory(Emu68rom)
@@ -99,6 +106,8 @@ add_custom_target(Emu68-tools ALL
         mailbox.resource
         unicam.resource
         i2c.library
+        PS2Input
+        HIDI2CInput
         MakeMMUConfig
         SetClockI2C
         P96Modes

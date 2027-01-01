@@ -7,6 +7,13 @@
 [submodule "i2c.library"]
 	path = i2c.library
 	url = https://github.com/AmigaPorts/i2c.library.git
+	branch = integration/emu68-tools-pc
+[submodule "PS2Input"]
+	path = PS2Input
+	url = https://github.com/AmigaPorts/PS2Input.git
+[submodule "HIDI2CInput"]
+	path = HIDI2CInput
+	url = https://github.com/AmigaPorts/HIDI2CInput.git
 [submodule "EmuControl"]
 	path = EmuControl
 	url = https://github.com/michalsc/EmuControl.git
@@ -116,7 +123,6 @@
 [submodule "intelgfx.card"]
 	path = intelgfx.card
 	url = https://github.com/AmigaPorts/intelgfx.card.git
-	branch = checkpoint/intel-renderer-work
 [submodule "Emu68BootMenu"]
 	path = Emu68BootMenu
 	url = https://github.com/AmigaPorts/Emu68BootMenu.git
