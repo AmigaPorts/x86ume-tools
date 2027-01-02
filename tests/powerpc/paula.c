@@ -63,6 +63,10 @@ static BOOL sampleVBlank(void)
 int main(void)
 {
     static const UWORD trials[][3] = {
+        // Classic 53.70 on PiStorm16. PORTS is pending while VERTB is
+        // masked. Clearing PORTS leaves no enabled source. Later, VERTB
+        // is enabled and pending while BLIT is still masked.
+        {0x400c, 0x0028, 2}, {0x400c, 0x0020, 0}, {0x602c, 0x0060, 3},
         // Classic CD at idle, then remove VERTB and PORTS in turn.
         {0x602c, 0x0068, 3}, {0x602c, 0x0048, 2}, {0x602c, 0x0040, 0},
         {0x202c, 0x0068, 0}, // Master disabled.
