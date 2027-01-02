@@ -66,6 +66,10 @@ int main(void)
         // Classic CD at idle, then remove VERTB and PORTS in turn.
         {0x602c, 0x0068, 3}, {0x602c, 0x0048, 2}, {0x602c, 0x0040, 0},
         {0x202c, 0x0068, 0}, // Master disabled.
+        // PiStorm16 QEMU, OS3. Clearing VERTB leaves COPER at the same IPL.
+        // Clearing COPER then exposes PORTS if it was also pending.
+        {0x603c, 0x0078, 3}, {0x603c, 0x0058, 3}, {0x603c, 0x0048, 2},
+        {0x603c, 0x0070, 3}, {0x603c, 0x0050, 3}, {0x603c, 0x0040, 0},
         {0x7fff, 0x3fff, 6}, {0x7fff, 0x1fff, 5}, {0x7fff, 0x07ff, 4},
         {0x7fff, 0x007f, 3}, {0x7fff, 0x000f, 2}, {0x7fff, 0x0007, 1},
         {0x7fff, 0x0000, 0}
